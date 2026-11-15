@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+avian2d = "0.8.0"
 bevy = { version = "0.20.1", features = ["bevy_settings"] }
 bevy_dylib = { version = "0.20.1" }
 # https://bevy.org/learn/quick-start/getting-started/setup/#improve-runtime-performance-optional

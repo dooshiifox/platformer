@@ -27,6 +27,7 @@ fn main() {
             }),
             debug::DebugPlugin,
             bevy::settings::SettingsPlugin::new("dev.dooshii.platformer"),
+            PhysicsPlugins::default(),
         ))
         .insert_resource(ClearColor(Color::srgba(0., 0., 0., 0.)))
         .add_systems(Startup, setup_camera)
