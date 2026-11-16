@@ -1,5 +1,9 @@
 mod debug;
+mod level;
+mod macros;
+mod math;
 mod prelude;
+mod ui;
 
 #[allow(unused_imports)]
 #[cfg(debug_assertions)]
@@ -7,6 +11,9 @@ mod prelude;
 use bevy_dylib;
 
 use crate::prelude::*;
+
+/// Physics update rate
+pub const PHYSICS_HZ: f64 = 60.;
 
 fn main() {
     App::new()
@@ -25,15 +32,27 @@ fn main() {
                 }),
                 ..default()
             }),
-            debug::DebugPlugin,
             bevy::settings::SettingsPlugin::new("dev.dooshii.platformer"),
-            PhysicsPlugins::default(),
+            PhysicsPlugins::new(FixedUpdate).set(PhysicsInterpolationPlugin::interpolate_all()),
+            level::LevelPlugin,
+            ui::UiPlugin,
+            // Note: this changes all systems. leave it last.
+            debug::DebugPlugin,
         ))
-        .insert_resource(ClearColor(Color::srgba(0., 0., 0., 0.)))
-        .add_systems(Startup, setup_camera)
+        .insert_resource(Time::<Fixed>::from_duration(
+            std::time::Duration::from_secs_f64(1. / PHYSICS_HZ),
+        ))
+        .add_systems(Update, on_window_close)
         .run();
 }
 
-fn setup_camera(mut commands: Commands) {
-    commands.spawn((Camera2d,));
+fn on_window_close(
+    mut close: MessageReader<bevy::window::WindowCloseRequested>,
+    mut commands: Commands,
+) {
+    // Save settings immediately, then quit.
+    if close.read().next().is_some() {
+        commands.queue(bevy::settings::SaveSettingsSync::Always);
+        commands.write_message(AppExit::Success);
+    }
 }
