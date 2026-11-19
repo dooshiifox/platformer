@@ -2,13 +2,9 @@ mod debug;
 mod level;
 mod macros;
 mod math;
+mod physics;
 mod prelude;
 mod ui;
-
-#[allow(unused_imports)]
-#[cfg(debug_assertions)]
-#[allow(clippy::single_component_path_imports)]
-use bevy_dylib;
 
 use crate::prelude::*;
 
@@ -33,10 +29,9 @@ fn main() {
                 ..default()
             }),
             bevy::settings::SettingsPlugin::new("dev.dooshii.platformer"),
-            PhysicsPlugins::new(FixedUpdate).set(PhysicsInterpolationPlugin::interpolate_all()),
             level::LevelPlugin,
             ui::UiPlugin,
-            // Note: this changes all systems. leave it last.
+            physics::PhysicsPlugin,
             debug::DebugPlugin,
         ))
         .insert_resource(Time::<Fixed>::from_duration(

@@ -7,6 +7,8 @@ use std::{
 
 use crate::prelude::*;
 
+pub const TILE_SIZE: u32 = 8;
+
 pub struct LevelPlugin;
 impl Plugin for LevelPlugin {
     fn build(&self, app: &mut App) {
@@ -18,8 +20,13 @@ impl Plugin for LevelPlugin {
 
 component!(
     /// An interactible block in the world
-    #[require(RigidBody::Static, Collider::rectangle(1., 1.))]
+    #[require(StaticCollision, Collider::rectangle(TILE_SIZE as u16, TILE_SIZE as u16))]
     pub struct Block;
+);
+component!(
+    /// Spikes that instantly kill the player.
+    #[require(KillCollision, Collider::rectangle(TILE_SIZE as u16, 4))]
+    pub struct Spikes;
 );
 
 #[derive(Resource, Debug, Reflect, Clone, PartialEq, Eq, Ord, PartialOrd, Default, Copy, Hash)]
@@ -27,6 +34,38 @@ enum BlockType {
     #[default]
     Air,
     Basic,
+    Spikes,
+}
+impl BlockType {
+    pub fn spawn(
+        self,
+        commands: &mut Commands,
+        x: i32,
+        y: i32,
+        meshes: &mut Assets<Mesh>,
+        materials: &mut Assets<ColorMaterial>,
+    ) {
+        let transform = Transform::from_xyz(
+            (x * TILE_SIZE as i32) as f32,
+            -((y * TILE_SIZE as i32) as f32),
+            1.,
+        );
+        match self {
+            BlockType::Air => return,
+            BlockType::Basic => commands.spawn((
+                Block,
+                transform,
+                Mesh2d(meshes.add(Rectangle::new(TILE_SIZE as f32, TILE_SIZE as f32))),
+                MeshMaterial2d::<ColorMaterial>(materials.add(Color::srgb(0.2, 0.2, 0.2))),
+            )),
+            BlockType::Spikes => commands.spawn((
+                Spikes,
+                transform,
+                Mesh2d(meshes.add(Rectangle::new(TILE_SIZE as f32, 4.))),
+                MeshMaterial2d::<ColorMaterial>(materials.add(Color::srgb(1., 0.2, 0.2))),
+            )),
+        };
+    }
 }
 
 #[derive(Resource, Debug, Reflect, Clone, PartialEq, Eq, InspectorOptions)]
@@ -79,6 +118,7 @@ impl FromStr for Room {
                 room[(x as u16, y as u16)] = match char {
                     ' ' => BlockType::Air,
                     'x' => BlockType::Basic,
+                    '^' => BlockType::Spikes,
                     _ => return Err((x, y)),
                 }
             }
@@ -96,15 +136,12 @@ fn spawn(
 ) {
     for (x, y) in room.iter() {
         let block = room[(x, y)];
-        if block == BlockType::Air {
-            continue;
-        }
-
-        commands.spawn((
-            Block,
-            Transform::from_xyz(x as f32, -(y as f32), 1.),
-            Mesh2d(meshes.add(Rectangle::new(1., 1.))),
-            MeshMaterial2d::<ColorMaterial>(materials.add(Color::srgb(0.2, 0.2, 0.2))),
-        ));
+        block.spawn(
+            &mut commands,
+            x as i32,
+            y as i32,
+            &mut meshes,
+            &mut materials,
+        );
     }
 }

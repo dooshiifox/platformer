@@ -11,13 +11,12 @@ impl Plugin for DebugPlugin {
             Update,
             (
                 DebugFlag::toggle,
-                DebugFlag::update_physics_engine.run_if(resource_changed::<DebugFlag>),
+                DebugFlag::update_externals.run_if(resource_changed::<DebugFlag>),
                 DebugFlag::show_hide,
             )
                 .chain(),
         )
         .insert_resource(DebugFlag(cfg!(debug_assertions)))
-        .add_plugins(PhysicsDebugPlugin)
         .add_plugins(FpsOverlayPlugin {
             config: FpsOverlayConfig {
                 text_config: TextFont {
@@ -38,15 +37,16 @@ impl Plugin for DebugPlugin {
             },
         })
         .add_plugins(EguiPlugin::default())
-        .add_plugins(WorldInspectorPlugin::new().run_if(DebugFlag::is_enabled))
-        .insert_gizmo_config(
-            PhysicsGizmos {
-                aabb_color: Some(Color::WHITE),
-                ..default()
-            },
-            GizmoConfig::default(),
-        );
+        .add_plugins(WorldInspectorPlugin::new().run_if(DebugFlag::is_enabled));
 
+        #[cfg(debug_assertions)]
+        {
+            app.add_systems(Startup, dog_keyboard::game_layer_on_startup)
+                .add_systems(Update, dog_keyboard::close_game_dog);
+        }
+    }
+
+    fn finish(&self, app: &mut App) {
         #[cfg(debug_assertions)]
         {
             use bevy::ecs::schedule::{LogLevel, ScheduleBuildSettings};
@@ -54,9 +54,6 @@ impl Plugin for DebugPlugin {
                 ambiguity_detection: LogLevel::Warn,
                 ..default()
             });
-
-            app.add_systems(Startup, dog_keyboard::game_layer_on_startup)
-                .add_systems(Update, dog_keyboard::close_game_dog);
         }
     }
 }
@@ -77,8 +74,8 @@ impl DebugFlag {
         }
     }
 
-    fn update_physics_engine(flag: Res<DebugFlag>, mut gizmo: ResMut<GizmoConfigStore>) {
-        gizmo.config_mut::<PhysicsGizmos>().0.enabled = flag.0;
+    fn update_externals(flag: Res<DebugFlag>, mut fps: ResMut<FpsOverlayConfig>) {
+        fps.frame_time_graph_config.enabled = flag.0;
     }
 
     fn show_hide(flag: Res<DebugFlag>, mut hideable: Query<&mut Visibility, With<DebugHideable>>) {

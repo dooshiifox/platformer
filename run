@@ -1,3 +1,0 @@
-#!/usr/bin/env bash
-
-cargo run --features bevy/dev --features bevy/dynamic_linking

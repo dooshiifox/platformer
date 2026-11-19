@@ -1,6 +1,6 @@
-use crate::prelude::*;
+use crate::{level::TILE_SIZE, prelude::*};
 
-pub const GAME_SIZE: Vec2 = vec2(16. * 3., 9. * 3.);
+pub const GAME_SIZE: Vec2 = vec2(20. * TILE_SIZE as f32, 10. * TILE_SIZE as f32);
 pub const ASPECT_RATIO: f32 = GAME_SIZE.x / GAME_SIZE.y;
 pub const CAMERA_DECAY_RATE: f32 = 3.;
 

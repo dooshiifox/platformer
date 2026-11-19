@@ -26,7 +26,6 @@ impl Approach for Vec2 {
 
 #[cfg(test)]
 mod test {
-    use avian2d::parry::math::ComplexField;
     use bevy::math::vec2;
 
     use crate::prelude::Approach;
@@ -55,7 +54,7 @@ mod test {
     fn test_vec2() {
         assert_eq!(
             vec2(0., 0.).approach(vec2(5., 5.), 3.0),
-            vec2(4.5.sqrt(), 4.5.sqrt())
+            vec2(4.5_f32.sqrt(), 4.5_f32.sqrt())
         );
 
         assert_eq!(
