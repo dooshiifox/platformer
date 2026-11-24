@@ -18,7 +18,12 @@ pub struct PhysicsPlugin;
 impl Plugin for PhysicsPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(FixedPostUpdate, LinearVelocity::update)
-            .add_systems(PostUpdate, Position::update);
+            .add_systems(
+                PostUpdate,
+                Position::update
+                    .before(crate::ui::update_camera_and_ui)
+                    .before(bevy_inspector_egui::bevy_egui::run_egui_context_pass_loop_system),
+            );
     }
 }
 

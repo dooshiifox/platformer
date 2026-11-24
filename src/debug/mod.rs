@@ -11,7 +11,9 @@ impl Plugin for DebugPlugin {
             Update,
             (
                 DebugFlag::toggle,
-                DebugFlag::update_externals.run_if(resource_changed::<DebugFlag>),
+                DebugFlag::update_externals
+                    .run_if(resource_changed::<DebugFlag>)
+                    .before(bevy::dev_tools::fps_overlay::FpsOverlaySystems::Customize),
                 DebugFlag::show_hide,
             )
                 .chain(),
@@ -42,7 +44,11 @@ impl Plugin for DebugPlugin {
         #[cfg(debug_assertions)]
         {
             app.add_systems(Startup, dog_keyboard::game_layer_on_startup)
-                .add_systems(Update, dog_keyboard::close_game_dog);
+                .add_systems(
+                    Update,
+                    dog_keyboard::close_game_dog
+                        .after(bevy::app::TerminalCtrlCHandlerPlugin::exit_on_flag),
+                );
         }
     }
 
@@ -52,6 +58,7 @@ impl Plugin for DebugPlugin {
             use bevy::ecs::schedule::{LogLevel, ScheduleBuildSettings};
             app.configure_schedules(ScheduleBuildSettings {
                 ambiguity_detection: LogLevel::Warn,
+                // use_shortnames: false,
                 ..default()
             });
         }
