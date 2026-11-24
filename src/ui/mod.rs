@@ -72,10 +72,19 @@ pub fn setup_camera(
 }
 
 /// Update the camera position by tracking the player
-fn update_camera_and_ui(mut ui: Single<&mut Transform, With<Ui>>, time: Res<Time>) {
-    let move_to = Vec3::ZERO.with_z(ui.translation.z);
-    ui.translation
-        .smooth_nudge(&move_to, CAMERA_DECAY_RATE, time.delta_secs());
+pub fn update_camera_and_ui(
+    mut ui: Single<&mut Transform, With<Ui>>,
+    players: Query<&Transform, (With<Player>, Without<Ui>)>,
+) {
+    let Some(player_pos) = players.iter().next() else {
+        return;
+    };
+    const TOLERANCE: Vec2 = vec2(8. * 5., 8. * 4.);
+    let difference = player_pos.translation - ui.translation;
+    let target_x = (difference.x.abs() - TOLERANCE.x).max(0.) * difference.x.signum();
+    let target_y = (difference.y.abs() - TOLERANCE.y).max(0.) * difference.y.signum();
+    let move_to = vec2(target_x, target_y);
+    ui.translation += move_to.extend(0.);
 }
 
 /// Update the camera so that its zoomed out enough to fit everything on screen
