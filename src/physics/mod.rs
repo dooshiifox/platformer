@@ -1,38 +1,25 @@
+pub mod circle;
+pub mod collide_system;
+pub mod collider;
+pub mod line;
+pub mod rectangle;
+
+use std::ops::{Add, Sub};
+
 use crate::prelude::*;
 
-use bevy::math::{I16Vec2, U16Vec2};
-use smallvec::{SmallVec, smallvec};
+pub use circle::Circle;
+pub use collide_system::{CollisionDirection, WillCollide};
+pub use collider::{AnyCollider, Collider};
+pub use line::Line;
+pub use rectangle::Rectangle;
 
 pub struct PhysicsPlugin;
 impl Plugin for PhysicsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(FixedUpdate, LinearVelocity::update);
+        app.add_systems(FixedPostUpdate, LinearVelocity::update)
+            .add_systems(PostUpdate, Position::update);
     }
-}
-
-#[derive(Clone, Component, Debug, PartialEq, Eq, Hash)]
-pub struct Collider {
-    shapes: SmallVec<[ColliderShape; 2]>,
-}
-impl Collider {
-    pub fn rectangle(width: u16, height: u16) -> Self {
-        Self {
-            shapes: smallvec![ColliderShape {
-                shape: Shape::Rectangle(U16Vec2::new(width, height)),
-                offset: default(),
-            }],
-        }
-    }
-}
-#[derive(Clone, Component, Debug, PartialEq, Eq, Hash)]
-pub struct ColliderShape {
-    shape: Shape,
-    offset: I16Vec2,
-}
-#[derive(Clone, Component, Debug, PartialEq, Eq, Hash)]
-pub enum Shape {
-    Rectangle(U16Vec2),
-    // Circle(u16),
 }
 
 component!(
@@ -40,35 +27,75 @@ component!(
     pub struct StaticCollision;
 );
 component!(
-    /// Collision that entities can phase through. Typically emits an interaction.
-    pub struct DetectionCollision;
-);
-component!(
     /// Collision that instantly kills the player.
     pub struct KillCollision;
 );
 
-component!(
-    /// Each sprite in the game is aligned to a fixed tile grid, however
-    /// that isn't good for movement. Subpixels are the game's way of saying
-    /// how far away from moving pixels we are. Each direction is between [0, 1]
-    #[derive(Default, PartialEq, Clone, Copy)]
-    pub struct Subpixels(pub Vec2);
-);
+/// The physics object's actual position in the world.
+#[derive(Default, PartialEq, Clone, Copy, Component, Reflect, Debug)]
+pub struct Position(Vec2);
+impl Position {
+    pub fn new(pos: Vec2) -> Self {
+        Self(pos)
+    }
+
+    pub fn update(mut entities: Query<(&Position, &mut Transform), Changed<Position>>) {
+        entities
+            .par_iter_mut()
+            .for_each(|(position, mut transform)| {
+                // transform.translation = position.to_point().extend(0.)
+                transform.translation = position.as_raw().extend(0.)
+            });
+    }
+
+    pub fn as_raw(self) -> Vec2 {
+        self.0
+    }
+    pub fn to_point(self) -> Vec2 {
+        self.0.round()
+    }
+    pub fn to_point_i32(self) -> IVec2 {
+        ivec2(self.0.x.round() as i32, self.0.y.round() as i32)
+    }
+}
+impl Add<Vec2> for Position {
+    type Output = Position;
+
+    fn add(self, rhs: Vec2) -> Self::Output {
+        Position(self.0 + rhs)
+    }
+}
+impl Sub<Vec2> for Position {
+    type Output = Position;
+
+    fn sub(self, rhs: Vec2) -> Self::Output {
+        Position(self.0 - rhs)
+    }
+}
+impl Sub<Position> for Position {
+    type Output = Position;
+
+    fn sub(self, rhs: Position) -> Self::Output {
+        Position(self.0 - rhs.0)
+    }
+}
+
 component!(
     /// The velocity of some collision.
     #[derive(Default, PartialEq, Clone, Copy)]
-    #[require(Subpixels)]
+    #[require(Position)]
     pub struct LinearVelocity(pub Vec2);
 );
 impl LinearVelocity {
-    pub fn update(mut entities: Query<(&LinearVelocity, &mut Subpixels, &mut Transform)>) {
-        for (velocity, mut subpixels, mut transform) in &mut entities {
-            let new_position = **velocity + transform.translation.xy() + **subpixels;
-            transform.translation.x = new_position.x.floor();
-            transform.translation.y = new_position.y.floor();
-            subpixels.x = new_position.x - transform.translation.x;
-            subpixels.y = new_position.y - transform.translation.y;
-        }
+    pub fn update(
+        mut entities: Query<(&LinearVelocity, &mut Position), Without<Player>>,
+        time: Res<Time<Fixed>>,
+    ) {
+        let delta = time.delta_secs();
+        entities
+            .par_iter_mut()
+            .for_each(|(velocity, mut position)| {
+                position.0 += **velocity * delta;
+            });
     }
 }

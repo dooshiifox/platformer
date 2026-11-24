@@ -1,6 +1,6 @@
 use crate::{level::TILE_SIZE, prelude::*};
 
-pub const GAME_SIZE: Vec2 = vec2(20. * TILE_SIZE as f32, 10. * TILE_SIZE as f32);
+pub const GAME_SIZE: Vec2 = vec2(40. * TILE_SIZE as f32, 18. * TILE_SIZE as f32);
 pub const ASPECT_RATIO: f32 = GAME_SIZE.x / GAME_SIZE.y;
 pub const CAMERA_DECAY_RATE: f32 = 3.;
 
@@ -29,7 +29,7 @@ pub fn setup_camera(
     mut materials: ResMut<Assets<ColorMaterial>>,
 ) {
     const BORDER_SIZE: f32 = 1_000_000f32;
-    let mesh = meshes.add(Rectangle::from_length(BORDER_SIZE));
+    let mesh = meshes.add(bevy::prelude::Rectangle::from_length(BORDER_SIZE));
     let material = materials.add(Color::srgb(0., 0., 0.));
 
     commands.spawn((

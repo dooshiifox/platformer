@@ -20,30 +20,35 @@ impl Plugin for PlayerPlugin {
                 FixedUpdate,
                 (
                     PlayerInput::tick,
-                    // Player::update_grounded,
+                    Player::update_grounded,
                     PlayerInput::update_coyote,
                     Player::move_player,
                     Player::apply_gravity,
-                    // Player::move_and_slide,
+                    Player::collide,
                 )
                     .chain(),
             );
     }
 }
 
-const ACCELERATION: f32 = 90.;
-const MAX_SPEED: f32 = 10.;
-const DECELERATION: f32 = 50.;
-const AIR_ACCELERATION_FACTOR: f32 = 0.7;
-const JUMP_VELOCITY: f32 = 20.;
+const JUMP_KEYS: [KeyCode; 1] = [KeyCode::KeyS];
+const LEFT_KEYS: [KeyCode; 1] = [KeyCode::KeyH];
+const RIGHT_KEYS: [KeyCode; 1] = [KeyCode::KeyE];
+
+const ACCELERATION: f32 = 1000.;
+const MAX_SPEED: f32 = 90.;
+const DECELERATION: f32 = 400.;
+const AIR_ACCELERATION_FACTOR: f32 = 0.65;
+const JUMP_VELOCITY: f32 = 105.;
+const JUMP_HEIGHT_DURATION: Duration = Duration::from_millis(200);
 const BUFFERED_JUMP_DURATION: Duration = Duration::from_millis(150);
 const COYOTE_DURATION: Duration = Duration::from_millis(100);
-const GRAVITY: f32 = -50.;
-const TERMINAL_VELOCITY: f32 = -20.;
+const GRAVITY: f32 = -900.;
+const TERMINAL_VELOCITY: f32 = -160.;
 
 component!(
     /// The current player.
-    #[require(PlayerInput, Collider::rectangle(8, 12))]
+    #[require(PlayerInput, Collider::rectangle(8., 12.), LinearVelocity)]
     pub struct Player;
 );
 component!(
@@ -57,6 +62,8 @@ pub struct PlayerInput {
     buffered_jump_timer: Timer,
     /// How long after leaving a platform the player is allowed to jump for.
     coyote_timer: Timer,
+    /// How long the player has a constant jump acceleration for
+    jump_height_timer: Timer,
     /// From -1.0 (left) to 1.0 (right)
     horizontal_direction: f32,
 }
@@ -68,9 +75,13 @@ impl Default for PlayerInput {
         let mut coyote_timer = Timer::new(COYOTE_DURATION, TimerMode::Once);
         coyote_timer.finish();
 
+        let mut jump_height_timer = Timer::new(JUMP_HEIGHT_DURATION, TimerMode::Once);
+        jump_height_timer.finish();
+
         Self {
             buffered_jump_timer,
             coyote_timer,
+            jump_height_timer,
             horizontal_direction: 0.,
         }
     }
@@ -80,14 +91,11 @@ impl PlayerInput {
         for mut q in &mut query {
             q.buffered_jump_timer.tick(time.delta());
             q.coyote_timer.tick(time.delta());
+            q.jump_height_timer.tick(time.delta());
         }
     }
 
     pub fn update_input(mut query: Query<&mut PlayerInput>, keyboard: Res<ButtonInput<KeyCode>>) {
-        const JUMP_KEYS: [KeyCode; 1] = [KeyCode::KeyS];
-        const LEFT_KEYS: [KeyCode; 1] = [KeyCode::KeyH];
-        const RIGHT_KEYS: [KeyCode; 1] = [KeyCode::KeyE];
-
         for mut q in &mut query {
             if keyboard.any_just_pressed(JUMP_KEYS) {
                 q.buffered_jump_timer.reset();
@@ -108,8 +116,6 @@ impl PlayerInput {
     }
 }
 
-// A lot of this code is taken from
-// https://github.com/avianphysics/avian/blob/2c2d6934e3a1dac8cbac8efd3d0c42d66b9ac56e/crates/avian2d/examples/kinematic_character_2d/plugin.rs
 impl Player {
     pub fn spawn(
         mut commands: Commands,
@@ -120,52 +126,36 @@ impl Player {
             #Player
             Player
             Transform::from_xyz(0., 5., 1.)
-            Mesh2d({ meshes.add(Rectangle::new(8., 12.)) })
+            Mesh2d({ meshes.add(bevy::prelude::Rectangle::new(8., 12.)) })
             MeshMaterial2d::<ColorMaterial>({ materials.add(Color::srgb(0., 1., 0.)) })
         };
         commands.spawn_scene(scene);
     }
 
-    pub fn respawn_player(mut players: Query<(&mut LinearVelocity, &mut Transform), With<Player>>) {
+    pub fn respawn_player(mut players: Query<(&mut LinearVelocity, &mut Position), With<Player>>) {
         for (mut velocity, mut transform) in &mut players {
             velocity.0 = Vec2::ZERO;
-            *transform = Transform::from_xyz(0., 5., 1.);
+            *transform = Position::new(vec2(0., 5.));
         }
     }
 
     /// Updates the [`Grounded`] status
-    // fn update_grounded(
-    //     mut commands: Commands,
-    //     mut query: Query<(Entity, &Collider, &GlobalTransform), With<Player>>,
-    //     spatial_query: SpatialQuery,
-    // ) {
-    //     for (entity, collider, global_transform) in &mut query {
-    //         let rotation = Rotation::from(global_transform.rotation());
-    //
-    //         // Cast the shape downward to check for ground
-    //         let hit = spatial_query.cast_shape(
-    //             collider,
-    //             global_transform.translation().xy(),
-    //             rotation,
-    //             Dir2::new_unchecked(global_transform.down().xy()),
-    //             &ShapeCastConfig::from_max_distance(0.1),
-    //             &SpatialQueryFilter::from_excluded_entities([entity]),
-    //         );
-    //
-    //         // The character is grounded if we hit a surface that isn't too steep
-    //         let is_grounded = hit.is_some_and(|hit| {
-    //             let up = global_transform.up().xy();
-    //             (rotation * hit.normal1).angle_to(up).abs() == 0.
-    //         });
-    //
-    //         // Update grounded state
-    //         if is_grounded {
-    //             commands.entity(entity).insert(Grounded);
-    //         } else {
-    //             commands.entity(entity).remove::<Grounded>();
-    //         }
-    //     }
-    // }
+    fn update_grounded(
+        mut commands: Commands,
+        query: Query<(Entity, &Position, &Collider), With<Player>>,
+        collide_checker: WillCollide<(Without<Player>, With<StaticCollision>)>,
+    ) {
+        for (entity, pos, collider) in query {
+            let is_grounded = collide_checker.will_collide(vec2(0., -1.), *pos, collider);
+
+            // Update grounded state
+            if is_grounded {
+                commands.entity(entity).insert(Grounded);
+            } else {
+                commands.entity(entity).remove::<Grounded>();
+            }
+        }
+    }
 
     pub fn move_player(
         time: Res<Time<Fixed>>,
@@ -173,6 +163,7 @@ impl Player {
             (&mut LinearVelocity, &mut PlayerInput, Option<&Grounded>),
             With<Player>,
         >,
+        keyboard: Res<ButtonInput<KeyCode>>,
     ) {
         for (mut velocity, mut input, grounded) in &mut players {
             let is_grounded = grounded.is_some();
@@ -201,7 +192,12 @@ impl Player {
             if !input.buffered_jump_timer.is_finished() && !input.coyote_timer.is_finished() {
                 input.buffered_jump_timer.finish();
                 input.coyote_timer.finish();
-                velocity.y = JUMP_VELOCITY;
+                input.jump_height_timer.reset();
+            }
+            if !input.jump_height_timer.is_finished() && keyboard.any_pressed(JUMP_KEYS) {
+                velocity.y = JUMP_VELOCITY.max(velocity.y);
+            } else {
+                input.jump_height_timer.finish();
             }
         }
     }
@@ -220,55 +216,20 @@ impl Player {
         }
     }
 
-    // /// Because this is a kinematic controller, collisions aren't done for us
-    // /// and we need to do it ourselves. That is what this is.
-    // ///
-    // /// Performs move-and-slide for character controllers, moving them
-    // /// according to their velocity and sliding along any contact surfaces.
-    // fn move_and_slide(
-    //     mut query: Query<(Entity, &mut Transform, &mut LinearVelocity, &Collider), With<Player>>,
-    //     move_and_slide: MoveAndSlide,
-    //     time: Res<Time<Fixed>>,
-    // ) {
-    //     for (entity, mut transform, mut lin_vel, collider) in &mut query {
-    //         let mut hit_ground_or_ceiling = false;
-    //
-    //         let up = transform.up().xy();
-    //
-    //         // Perform move-and-slide
-    //         let MoveAndSlideOutput {
-    //             position: new_position,
-    //             projected_velocity,
-    //         } = move_and_slide.move_and_slide(
-    //             collider,
-    //             transform.translation.xy(),
-    //             Rotation::from(transform.rotation),
-    //             lin_vel.0,
-    //             time.delta(),
-    //             &MoveAndSlideConfig::default(),
-    //             &SpatialQueryFilter::from_excluded_entities([entity]),
-    //             |hit| {
-    //                 // This callback is called for each surface we collide
-    //                 // with during move-and-slide.
-    //                 // Determine if the surface is ground based on the angle between the up-vector and the hit normal.
-    //                 let angle = up.angle_to(**hit.normal).abs();
-    //                 let is_ground = angle == 0.;
-    //                 let is_ceiling = angle >= PI;
-    //
-    //                 if is_ground || is_ceiling {
-    //                     // We hit a ground or ceiling surface!
-    //                     hit_ground_or_ceiling = true;
-    //                     hit.velocity.y = 0.;
-    //                 }
-    //
-    //                 // Accept the hit and continue the move-and-slide algorithm with the modified velocity.
-    //                 MoveAndSlideHitResponse::Accept
-    //             },
-    //         );
-    //
-    //         // Update position to the final position calculated by move-and-slide.
-    //         transform.translation = new_position.extend(transform.translation.z);
-    //         lin_vel.0 = projected_velocity;
-    //     }
-    // }
+    fn collide(
+        mut query: Query<(&mut Position, &mut LinearVelocity, &Collider), With<Player>>,
+        collide_checker: WillCollide<(Without<Player>, With<StaticCollision>)>,
+        time: Res<Time<Fixed>>,
+    ) {
+        for (mut player_pos, mut lin_vel, collider) in &mut query {
+            let distance = lin_vel.0 * time.delta_secs();
+            println!("{:?}", distance);
+            collide_checker.move_distance(distance, &mut player_pos, collider, |info| {
+                match info.direction {
+                    CollisionDirection::FromAbove | CollisionDirection::FromBelow => lin_vel.y = 0.,
+                    CollisionDirection::FromLeft | CollisionDirection::FromRight => lin_vel.x = 0.,
+                }
+            });
+        }
+    }
 }

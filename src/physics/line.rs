@@ -1,0 +1,72 @@
+use crate::prelude::*;
+
+#[derive(Clone, Copy, Debug, PartialEq, Reflect)]
+pub struct Line {
+    pub start: Vec2,
+    pub end: Vec2,
+}
+impl Line {
+    pub fn new(start: Vec2, end: Vec2) -> Self {
+        Self { start, end }
+    }
+
+    pub fn closest_point(self, point: Vec2) -> Vec2 {
+        let v = self.end - self.start;
+        let t = (point - self.start).dot(v) / v.dot(v);
+        let t = t.clamp(0., 1.);
+        self.start + v * t
+    }
+}
+impl super::collider::AnyCollider for Line {
+    fn top(&self) -> f32 {
+        self.start.y.max(self.end.y)
+    }
+    fn bottom(&self) -> f32 {
+        self.start.y.min(self.end.y)
+    }
+    fn left(&self) -> f32 {
+        self.start.x.min(self.end.x)
+    }
+    fn right(&self) -> f32 {
+        self.start.x.max(self.end.x)
+    }
+
+    fn offset(&self, offset: Vec2) -> Self {
+        Self::new(self.start + offset, self.end + offset)
+    }
+
+    fn intersects_rect(&self, rect: Rectangle) -> bool {
+        rect.intersects_line(*self)
+    }
+
+    fn intersects_circle(&self, circle: Circle) -> bool {
+        circle.intersects_line(*self)
+    }
+
+    fn intersects_point(&self, point: Vec2) -> bool {
+        point.intersects_line(*self)
+    }
+
+    #[allow(clippy::needless_bool, reason = "cleaner this way")]
+    fn intersects_line(&self, line: Line) -> bool {
+        let b3 = self.end - self.start;
+        let d = line.end - line.start;
+        let b_dot_d_perp = b3.x * d.y - b3.y * d.x;
+        if b_dot_d_perp == 0. {
+            return false;
+        }
+
+        let c = line.start - self.start;
+        let t = (c.x * d.y - c.y * d.x) / b_dot_d_perp;
+        if t < 0. || t > 1. {
+            return false;
+        }
+
+        let u = (c.x * b3.y - c.y * b3.x) / b_dot_d_perp;
+        if u < 0. || u > 1. {
+            return false;
+        }
+
+        true
+    }
+}

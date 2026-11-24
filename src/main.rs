@@ -1,3 +1,5 @@
+#![allow(clippy::type_complexity, reason = "bevy queries get big")]
+
 mod debug;
 mod level;
 mod macros;
@@ -19,8 +21,8 @@ fn main() {
                 exit_condition: bevy::window::ExitCondition::DontExit,
 
                 primary_window: Some(Window {
-                    title: "Platformer".into(),
-                    name: Some("Platformer".into()),
+                    title: "platformer".into(),
+                    name: Some("platformer".into()),
                     position: WindowPosition::Centered(MonitorSelection::Current),
                     composite_alpha_mode: bevy::window::CompositeAlphaMode::PreMultiplied,
                     transparent: true,

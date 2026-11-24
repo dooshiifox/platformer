@@ -1,4 +1,4 @@
-mod player;
+pub mod player;
 
 use std::{
     ops::{Index, IndexMut},
@@ -20,12 +20,12 @@ impl Plugin for LevelPlugin {
 
 component!(
     /// An interactible block in the world
-    #[require(StaticCollision, Collider::rectangle(TILE_SIZE as u16, TILE_SIZE as u16))]
+    #[require(StaticCollision, Collider::rectangle(TILE_SIZE as f32, TILE_SIZE as f32), Name::new("Block"))]
     pub struct Block;
 );
 component!(
     /// Spikes that instantly kill the player.
-    #[require(KillCollision, Collider::rectangle(TILE_SIZE as u16, 4))]
+    #[require(KillCollision, Collider::rectangle(TILE_SIZE as f32, 4.), Name::new("Spikes"))]
     pub struct Spikes;
 );
 
@@ -50,18 +50,24 @@ impl BlockType {
             -((y * TILE_SIZE as i32) as f32),
             1.,
         );
+        let position = Position::new(vec2(transform.translation.x, transform.translation.y));
         match self {
             BlockType::Air => return,
             BlockType::Basic => commands.spawn((
                 Block,
                 transform,
-                Mesh2d(meshes.add(Rectangle::new(TILE_SIZE as f32, TILE_SIZE as f32))),
+                position,
+                Mesh2d(meshes.add(bevy::prelude::Rectangle::new(
+                    TILE_SIZE as f32,
+                    TILE_SIZE as f32,
+                ))),
                 MeshMaterial2d::<ColorMaterial>(materials.add(Color::srgb(0.2, 0.2, 0.2))),
             )),
             BlockType::Spikes => commands.spawn((
                 Spikes,
                 transform,
-                Mesh2d(meshes.add(Rectangle::new(TILE_SIZE as f32, 4.))),
+                position,
+                Mesh2d(meshes.add(bevy::prelude::Rectangle::new(TILE_SIZE as f32, 4.))),
                 MeshMaterial2d::<ColorMaterial>(materials.add(Color::srgb(1., 0.2, 0.2))),
             )),
         };
