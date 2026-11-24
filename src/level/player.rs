@@ -67,7 +67,9 @@ pub struct PlayerInput {
     buffered_jump_timer: Timer,
     /// How long after leaving a platform the player is allowed to jump for.
     coyote_timer: Timer,
-    /// How long the player has a constant jump acceleration for
+    /// How long the player has a constant jump velocity for. The moment
+    /// they release the jump button, this gets reset and they no longer
+    /// keep moving up at a fixed speed
     jump_height_timer: Timer,
     /// From -1.0 (left) to 1.0 (right)
     horizontal_direction: f32,
