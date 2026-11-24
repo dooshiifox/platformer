@@ -152,7 +152,7 @@ impl AnyCollider for Rectangle {
     }
 }
 
-bitflags::bitflags! {
+bitflags! {
     /// The position of a point on a shape
     #[repr(transparent)]
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -2,7 +2,6 @@ use crate::{level::TILE_SIZE, prelude::*};
 
 pub const GAME_SIZE: Vec2 = vec2(40. * TILE_SIZE as f32, 18. * TILE_SIZE as f32);
 pub const ASPECT_RATIO: f32 = GAME_SIZE.x / GAME_SIZE.y;
-pub const CAMERA_DECAY_RATE: f32 = 3.;
 
 pub struct UiPlugin;
 impl Plugin for UiPlugin {
