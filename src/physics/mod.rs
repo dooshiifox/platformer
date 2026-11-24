@@ -9,7 +9,7 @@ use std::ops::{Add, Sub};
 use crate::prelude::*;
 
 pub use circle::Circle;
-pub use collide_system::{CollisionDirection, WillCollide};
+pub use collide_system::WillCollide;
 pub use collider::{AnyCollider, Collider};
 pub use line::Line;
 pub use rectangle::Rectangle;
@@ -24,7 +24,11 @@ impl Plugin for PhysicsPlugin {
 
 component!(
     /// Collision that doesn't move.
-    pub struct StaticCollision;
+    pub struct SolidCollision;
+);
+component!(
+    /// Collision that doesn't move.
+    pub struct DetectionCollision;
 );
 component!(
     /// Collision that instantly kills the player.
@@ -43,8 +47,8 @@ impl Position {
         entities
             .par_iter_mut()
             .for_each(|(position, mut transform)| {
-                // transform.translation = position.to_point().extend(0.)
-                transform.translation = position.as_raw().extend(0.)
+                transform.translation = position.to_point().extend(0.)
+                // transform.translation = position.as_raw().extend(0.)
             });
     }
 
@@ -98,4 +102,28 @@ impl LinearVelocity {
                 position.0 += **velocity * delta;
             });
     }
+}
+
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Reflect, Debug)]
+pub enum CollisionDirection {
+    Above,
+    Below,
+    Left,
+    Right,
+}
+impl CollisionDirection {
+    pub fn inverse(self) -> Self {
+        match self {
+            CollisionDirection::Above => CollisionDirection::Below,
+            CollisionDirection::Below => CollisionDirection::Above,
+            CollisionDirection::Left => CollisionDirection::Right,
+            CollisionDirection::Right => CollisionDirection::Left,
+        }
+    }
+}
+
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Reflect, Debug, Component)]
+pub struct PlayerCollisionEvent {
+    pub entity: Entity,
+    pub direction: CollisionDirection,
 }

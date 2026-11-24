@@ -24,7 +24,11 @@ impl Plugin for PlayerPlugin {
                     PlayerInput::update_coyote,
                     Player::move_player,
                     Player::apply_gravity,
+                    PlayerInput::update_jump_height,
+                    Player::remove_contact_events,
                     Player::collide,
+                    Player::kill_player,
+                    Player::respawn_killed_players,
                 )
                     .chain(),
             );
@@ -41,6 +45,7 @@ const DECELERATION: f32 = 400.;
 const AIR_ACCELERATION_FACTOR: f32 = 0.65;
 const JUMP_VELOCITY: f32 = 105.;
 const JUMP_HEIGHT_DURATION: Duration = Duration::from_millis(200);
+const JUMP_HEIGHT_CEILING_PUNISHMENT: Duration = Duration::from_millis(60);
 const BUFFERED_JUMP_DURATION: Duration = Duration::from_millis(150);
 const COYOTE_DURATION: Duration = Duration::from_millis(100);
 const GRAVITY: f32 = -900.;
@@ -114,6 +119,29 @@ impl PlayerInput {
             q.coyote_timer.reset();
         }
     }
+
+    pub fn update_jump_height(
+        mut players: Query<(&mut LinearVelocity, &mut PlayerInput, &Position, &Collider)>,
+        collide_checker: WillCollide<With<SolidCollision>>,
+        keyboard: Res<ButtonInput<KeyCode>>,
+    ) {
+        for (mut velocity, mut input, pos, collider) in &mut players {
+            if input.jump_height_timer.is_finished() {
+                continue;
+            }
+
+            if keyboard.any_pressed(JUMP_KEYS) {
+                velocity.y = JUMP_VELOCITY.max(velocity.y);
+
+                let is_against_ceiling = collide_checker.will_collide(vec2(0., 1.), *pos, collider);
+                if is_against_ceiling {
+                    input.jump_height_timer.tick(JUMP_HEIGHT_CEILING_PUNISHMENT);
+                }
+            } else {
+                input.jump_height_timer.finish();
+            }
+        }
+    }
 }
 
 impl Player {
@@ -143,7 +171,7 @@ impl Player {
     fn update_grounded(
         mut commands: Commands,
         query: Query<(Entity, &Position, &Collider), With<Player>>,
-        collide_checker: WillCollide<(Without<Player>, With<StaticCollision>)>,
+        collide_checker: WillCollide<(Without<Player>, With<SolidCollision>)>,
     ) {
         for (entity, pos, collider) in query {
             let is_grounded = collide_checker.will_collide(vec2(0., -1.), *pos, collider);
@@ -163,7 +191,6 @@ impl Player {
             (&mut LinearVelocity, &mut PlayerInput, Option<&Grounded>),
             With<Player>,
         >,
-        keyboard: Res<ButtonInput<KeyCode>>,
     ) {
         for (mut velocity, mut input, grounded) in &mut players {
             let is_grounded = grounded.is_some();
@@ -194,42 +221,84 @@ impl Player {
                 input.coyote_timer.finish();
                 input.jump_height_timer.reset();
             }
-            if !input.jump_height_timer.is_finished() && keyboard.any_pressed(JUMP_KEYS) {
-                velocity.y = JUMP_VELOCITY.max(velocity.y);
-            } else {
-                input.jump_height_timer.finish();
-            }
         }
     }
 
     pub fn apply_gravity(
         time: Res<Time<Fixed>>,
-        mut players: Query<&mut LinearVelocity, (With<Player>, Without<Grounded>)>,
+        mut players: Query<&mut LinearVelocity, With<Player>>,
+        keyboard: Res<ButtonInput<KeyCode>>,
     ) {
         let delta_secs = time.delta_secs();
 
         for mut velocity in &mut players {
+            let mut gravity = GRAVITY;
+            if velocity.y.abs() < 40. && keyboard.any_pressed(JUMP_KEYS) {
+                gravity *= 0.5;
+            }
+
             velocity.y = velocity
                 .y
                 // negative approach pushes away. we want to go towards gravity.
-                .approach(TERMINAL_VELOCITY, -GRAVITY * delta_secs);
+                .approach(TERMINAL_VELOCITY, -gravity * delta_secs);
+        }
+    }
+
+    fn remove_contact_events(
+        mut commands: Commands,
+        event_entities: Query<Entity, With<PlayerCollisionEvent>>,
+    ) {
+        for entity in event_entities {
+            commands.entity(entity).remove::<PlayerCollisionEvent>();
         }
     }
 
     fn collide(
-        mut query: Query<(&mut Position, &mut LinearVelocity, &Collider), With<Player>>,
-        collide_checker: WillCollide<(Without<Player>, With<StaticCollision>)>,
+        mut commands: Commands,
         time: Res<Time<Fixed>>,
+        mut players: Query<(Entity, &mut Position, &mut LinearVelocity, &Collider), With<Player>>,
+        collide_checker: WillCollide<Without<Player>>,
     ) {
-        for (mut player_pos, mut lin_vel, collider) in &mut query {
+        for (player, mut player_pos, mut lin_vel, collider) in &mut players {
             let distance = lin_vel.0 * time.delta_secs();
-            println!("{:?}", distance);
             collide_checker.move_distance(distance, &mut player_pos, collider, |info| {
-                match info.direction {
-                    CollisionDirection::FromAbove | CollisionDirection::FromBelow => lin_vel.y = 0.,
-                    CollisionDirection::FromLeft | CollisionDirection::FromRight => lin_vel.x = 0.,
+                if info.is_solid {
+                    match info.direction {
+                        CollisionDirection::Above | CollisionDirection::Below => lin_vel.y = 0.,
+                        CollisionDirection::Left | CollisionDirection::Right => lin_vel.x = 0.,
+                    };
                 }
+
+                commands.entity(info.entity).insert(PlayerCollisionEvent {
+                    entity: player,
+                    direction: info.direction.inverse(),
+                });
             });
         }
     }
+
+    fn kill_player(
+        mut commands: Commands,
+        the_killers: Query<&PlayerCollisionEvent, With<KillCollision>>,
+    ) {
+        for event in the_killers {
+            commands.entity(event.entity).insert(DeadPlayer);
+        }
+    }
+
+    fn respawn_killed_players(
+        mut commands: Commands,
+        mut players: Query<(Entity, &mut LinearVelocity, &mut Position), With<DeadPlayer>>,
+    ) {
+        for (entity, mut velocity, mut transform) in &mut players {
+            velocity.0 = Vec2::ZERO;
+            *transform = Position::new(vec2(0., 5.));
+            commands.entity(entity).remove::<DeadPlayer>();
+        }
+    }
 }
+
+component!(
+    /// marks a player as dead and will respawn them.
+    struct DeadPlayer;
+);

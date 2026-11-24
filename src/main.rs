@@ -1,4 +1,5 @@
 #![allow(clippy::type_complexity, reason = "bevy queries get big")]
+#![feature(gen_blocks)]
 
 mod debug;
 mod level;

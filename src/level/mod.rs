@@ -20,7 +20,7 @@ impl Plugin for LevelPlugin {
 
 component!(
     /// An interactible block in the world
-    #[require(StaticCollision, Collider::rectangle(TILE_SIZE as f32, TILE_SIZE as f32), Name::new("Block"))]
+    #[require(SolidCollision, Collider::rectangle(TILE_SIZE as f32, TILE_SIZE as f32), Name::new("Block"))]
     pub struct Block;
 );
 component!(
@@ -45,17 +45,13 @@ impl BlockType {
         meshes: &mut Assets<Mesh>,
         materials: &mut Assets<ColorMaterial>,
     ) {
-        let transform = Transform::from_xyz(
-            (x * TILE_SIZE as i32) as f32,
-            -((y * TILE_SIZE as i32) as f32),
-            1.,
-        );
-        let position = Position::new(vec2(transform.translation.x, transform.translation.y));
+        let x = (x * TILE_SIZE as i32) as f32;
+        let y = -((y * TILE_SIZE as i32) as f32);
+        let position = Position::new(vec2(x, y));
         match self {
             BlockType::Air => return,
             BlockType::Basic => commands.spawn((
                 Block,
-                transform,
                 position,
                 Mesh2d(meshes.add(bevy::prelude::Rectangle::new(
                     TILE_SIZE as f32,
@@ -65,8 +61,7 @@ impl BlockType {
             )),
             BlockType::Spikes => commands.spawn((
                 Spikes,
-                transform,
-                position,
+                Position::new(vec2(x, y - 2.)),
                 Mesh2d(meshes.add(bevy::prelude::Rectangle::new(TILE_SIZE as f32, 4.))),
                 MeshMaterial2d::<ColorMaterial>(materials.add(Color::srgb(1., 0.2, 0.2))),
             )),
