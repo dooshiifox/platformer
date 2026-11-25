@@ -1,16 +1,18 @@
 pub mod circle;
 pub mod collide_system;
 pub mod collider;
+pub mod grid;
 pub mod line;
 pub mod rectangle;
 
-use std::ops::{Add, Sub};
+use std::ops::{Add, Div, Sub};
 
 use crate::prelude::*;
 
 pub use circle::Circle;
 pub use collide_system::WillCollide;
 pub use collider::{AnyCollider, Collider};
+pub use grid::{Grid, Tiles};
 pub use line::Line;
 pub use rectangle::Rectangle;
 
@@ -64,7 +66,7 @@ impl Position {
         self.0.round()
     }
     pub fn to_point_i32(self) -> IVec2 {
-        ivec2(self.0.x.round() as i32, self.0.y.round() as i32)
+        self.0.round().as_ivec2()
     }
 }
 impl Add<Vec2> for Position {
@@ -86,6 +88,13 @@ impl Sub<Position> for Position {
 
     fn sub(self, rhs: Position) -> Self::Output {
         Position(self.0 - rhs.0)
+    }
+}
+impl Div<f32> for Position {
+    type Output = Position;
+
+    fn div(self, rhs: f32) -> Self::Output {
+        Position(self.0 / rhs)
     }
 }
 

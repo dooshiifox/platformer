@@ -1,11 +1,11 @@
 pub use crate::{
     component,
-    debug::DebugHideable,
     level::player::Player,
     math::Approach,
     physics::{
-        AnyCollider, Circle, Collider, CollisionDirection, KillCollision, Line, LinearVelocity,
-        PlayerCollisionEvent, Position, Rectangle, SolidCollision, WillCollide,
+        AnyCollider, Circle, Collider, CollisionDirection, DetectionCollision, Grid, KillCollision,
+        Line, LinearVelocity, PlayerCollisionEvent, Position, Rectangle, SolidCollision, Tiles,
+        WillCollide,
     },
     resource,
 };

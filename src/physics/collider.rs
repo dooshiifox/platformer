@@ -11,6 +11,8 @@ pub trait AnyCollider
 where
     Self: Sized,
 {
+    fn render(&self, gizmos: &mut Gizmos, color: Color);
+
     fn offset(&self, offset: Vec2) -> Self;
     fn offset_position(&self, position: Position) -> Self {
         self.offset(position.to_point())
@@ -35,6 +37,7 @@ where
         match other {
             Shape::Rectangle(rectangle) => self.intersects_rect(*rectangle),
             Shape::Circle(circle) => self.intersects_circle(*circle),
+            Shape::Grid(grid) => self.intersects_grid(grid),
             Shape::Point(point) => self.intersects_point(*point),
             Shape::Line(line) => self.intersects_line(*line),
         }
@@ -42,6 +45,7 @@ where
 
     fn intersects_rect(&self, rect: Rectangle) -> bool;
     fn intersects_circle(&self, circle: Circle) -> bool;
+    fn intersects_grid(&self, grid: &Grid) -> bool;
     fn intersects_point(&self, point: Vec2) -> bool;
     fn intersects_line(&self, line: Line) -> bool;
 }
@@ -57,8 +61,20 @@ impl Collider {
             shapes: smallvec![Shape::rectangle(width, height)],
         }
     }
+
+    pub fn grid(center: Vec2, tiles: Tiles) -> Self {
+        Self {
+            shapes: smallvec![Shape::grid(center, tiles)],
+        }
+    }
 }
 impl AnyCollider for Collider {
+    fn render(&self, gizmos: &mut Gizmos, color: Color) {
+        for shape in &self.shapes {
+            shape.render(gizmos, color);
+        }
+    }
+
     fn top(&self) -> f32 {
         self.shapes.iter().fold(0., |acc, x| acc.max(x.top()))
     }
@@ -88,6 +104,10 @@ impl AnyCollider for Collider {
             .any(|shape| shape.intersects_circle(circle))
     }
 
+    fn intersects_grid(&self, grid: &Grid) -> bool {
+        self.shapes.iter().any(|shape| shape.intersects_grid(grid))
+    }
+
     fn intersects_point(&self, point: Vec2) -> bool {
         self.shapes
             .iter()
@@ -99,12 +119,12 @@ impl AnyCollider for Collider {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Reflect)]
+#[derive(Clone, Debug, PartialEq, Reflect)]
 #[enum_dispatch(AnyCollider)]
 pub enum Shape {
     Rectangle(Rectangle),
-    // Grid(Grid),
     Circle(Circle),
+    Grid(Grid),
     Point(Vec2),
     Line(Line),
 }
@@ -114,5 +134,53 @@ impl Shape {
             size: vec2(width, height),
             center: default(),
         })
+    }
+
+    pub fn grid(center: Vec2, tiles: Tiles) -> Self {
+        Self::Grid(Grid::new(center, tiles))
+    }
+}
+
+impl AnyCollider for Vec2 {
+    fn render(&self, gizmos: &mut Gizmos, color: Color) {
+        gizmos.rect_2d(*self, Vec2::ONE, color);
+    }
+
+    fn top(&self) -> f32 {
+        self.y
+    }
+    fn bottom(&self) -> f32 {
+        self.y
+    }
+    fn left(&self) -> f32 {
+        self.x
+    }
+    fn right(&self) -> f32 {
+        self.x
+    }
+
+    fn offset(&self, offset: Vec2) -> Self {
+        self + offset
+    }
+
+    fn intersects_rect(&self, rect: Rectangle) -> bool {
+        rect.intersects_point(*self)
+    }
+
+    fn intersects_circle(&self, circle: Circle) -> bool {
+        circle.intersects_point(*self)
+    }
+
+    fn intersects_grid(&self, grid: &Grid) -> bool {
+        grid.intersects_point(*self)
+    }
+
+    fn intersects_point(&self, point: Vec2) -> bool {
+        *self == point
+    }
+
+    fn intersects_line(&self, line: Line) -> bool {
+        // this should be optimised
+        Line::new(*self, *self).intersects_line(line)
     }
 }

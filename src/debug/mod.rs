@@ -1,3 +1,4 @@
+mod colliders;
 mod dog_keyboard;
 
 use crate::prelude::*;
@@ -39,7 +40,8 @@ impl Plugin for DebugPlugin {
             },
         })
         .add_plugins(EguiPlugin::default())
-        .add_plugins(WorldInspectorPlugin::new().run_if(DebugFlag::is_enabled));
+        .add_plugins(WorldInspectorPlugin::new().run_if(DebugFlag::is_enabled))
+        .add_plugins(colliders::DebugCollidersPlugin);
 
         #[cfg(debug_assertions)]
         {

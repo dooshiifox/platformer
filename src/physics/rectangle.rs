@@ -57,7 +57,7 @@ impl Rectangle {
         sector
     }
 
-    pub fn intersection(self, other: Self) -> Self {
+    pub fn union(self, other: Self) -> Self {
         let top = self.top().max(other.top());
         let bottom = self.bottom().min(other.bottom());
         let left = self.left().min(other.left());
@@ -67,6 +67,10 @@ impl Rectangle {
 }
 
 impl AnyCollider for Rectangle {
+    fn render(&self, gizmos: &mut Gizmos, color: Color) {
+        gizmos.rect_2d(self.center, self.size, color);
+    }
+
     fn top(&self) -> f32 {
         self.center.y + self.size.y / 2.
     }
@@ -114,6 +118,10 @@ impl AnyCollider for Rectangle {
         }
 
         false
+    }
+
+    fn intersects_grid(&self, grid: &Grid) -> bool {
+        grid.intersects_rect(*self)
     }
 
     fn intersects_point(&self, point: Vec2) -> bool {

@@ -263,6 +263,7 @@ impl Player {
     ) {
         for (player, mut player_pos, mut lin_vel, collider) in &mut players {
             let distance = lin_vel.0 * time.delta_secs();
+
             collide_checker.move_distance(distance, &mut player_pos, collider, |info| {
                 if info.is_solid {
                     match info.direction {

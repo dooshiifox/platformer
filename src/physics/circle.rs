@@ -6,6 +6,10 @@ pub struct Circle {
     pub radius: f32,
 }
 impl AnyCollider for Circle {
+    fn render(&self, gizmos: &mut Gizmos, color: Color) {
+        gizmos.circle_2d(self.center, self.radius, color);
+    }
+
     fn top(&self) -> f32 {
         self.center.y + self.radius
     }
@@ -34,6 +38,10 @@ impl AnyCollider for Circle {
         self.center.distance_squared(circle.center) < (self.radius + circle.radius).squared()
     }
 
+    fn intersects_grid(&self, grid: &Grid) -> bool {
+        grid.intersects_circle(*self)
+    }
+
     fn intersects_point(&self, point: Vec2) -> bool {
         self.center.distance_squared(point) < self.radius.squared()
     }
@@ -42,41 +50,5 @@ impl AnyCollider for Circle {
         self.center
             .distance_squared(line.closest_point(self.center))
             < self.radius.squared()
-    }
-}
-
-impl AnyCollider for Vec2 {
-    fn top(&self) -> f32 {
-        self.y
-    }
-    fn bottom(&self) -> f32 {
-        self.y
-    }
-    fn left(&self) -> f32 {
-        self.x
-    }
-    fn right(&self) -> f32 {
-        self.x
-    }
-
-    fn offset(&self, offset: Vec2) -> Self {
-        self + offset
-    }
-
-    fn intersects_rect(&self, rect: Rectangle) -> bool {
-        rect.intersects_point(*self)
-    }
-
-    fn intersects_circle(&self, circle: Circle) -> bool {
-        circle.intersects_point(*self)
-    }
-
-    fn intersects_point(&self, point: Vec2) -> bool {
-        *self == point
-    }
-
-    fn intersects_line(&self, line: Line) -> bool {
-        // this should be optimised
-        Line::new(*self, *self).intersects_line(line)
     }
 }

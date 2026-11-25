@@ -2,7 +2,7 @@ use bevy::ecs::query::QueryFilter;
 
 use crate::{physics::DetectionCollision, prelude::*};
 
-#[derive(SystemParam)]
+#[derive(SystemParam, Debug)]
 pub struct WillCollide<'w, 's, Filter: 'static + QueryFilter> {
     pub collidables: Query<
         'w,
@@ -63,7 +63,7 @@ impl<'w, 's, Filter: 'static + QueryFilter> WillCollide<'w, 's, Filter> {
         let start_collider = collider.offset_position(pos);
         let end_pos = pos + max_distance;
         let end_collider = collider.offset_position(end_pos);
-        let potential_collisions_aabb = start_collider.aabb().intersection(end_collider.aabb());
+        let potential_collisions_aabb = start_collider.aabb().union(end_collider.aabb());
         let potential_collisions = self
             .collidables
             .iter()
@@ -75,7 +75,11 @@ impl<'w, 's, Filter: 'static + QueryFilter> WillCollide<'w, 's, Filter> {
                     is_detector: is_detector.is_some(),
                 },
             )
-            .filter(|pc| pc.collider.intersects_rect(potential_collisions_aabb))
+            .filter(|pc| {
+                pc.collider
+                    .aabb()
+                    .intersects_rect(potential_collisions_aabb)
+            })
             .collect::<Vec<_>>();
 
         CollisionChecker {
@@ -115,22 +119,19 @@ pub struct CollisionChecker<'a> {
     potential_collisions: Vec<PotentialCollision>,
 }
 impl<'a> CollisionChecker<'a> {
-    /// Detects all collisions at a given position, then returns and removes
-    /// them from the potential collisions list.
-    pub fn filter_and_get_collisions_at_position(
-        &mut self,
+    pub fn get_collisions_at_position(
+        &self,
         at: Position,
-    ) -> impl Iterator<Item = PotentialCollision> {
+    ) -> impl Iterator<Item = &PotentialCollision> {
         gen move {
             let collider = self.collider.offset_position(at);
             let mut i = 0;
             while i < self.potential_collisions.len() {
                 let potential_collision = &self.potential_collisions[i];
                 if potential_collision.collider.intersects_any(&collider) {
-                    yield self.potential_collisions.swap_remove(i);
-                } else {
-                    i += 1;
+                    yield &self.potential_collisions[i];
                 }
+                i += 1;
             }
         }
     }
@@ -139,7 +140,7 @@ impl<'a> CollisionChecker<'a> {
         &mut self,
         distance: f32,
         pos: &mut Position,
-    ) -> impl Iterator<Item = PotentialCollision> {
+    ) -> impl Iterator<Item = &PotentialCollision> {
         gen move {
             let target = *pos + vec2(distance, 0.);
 
@@ -153,7 +154,7 @@ impl<'a> CollisionChecker<'a> {
                         },
                         0.,
                     );
-                for collision in self.filter_and_get_collisions_at_position(check_pos) {
+                for collision in self.get_collisions_at_position(check_pos) {
                     let is_solid = collision.is_solid;
 
                     yield collision;
@@ -177,7 +178,7 @@ impl<'a> CollisionChecker<'a> {
         &mut self,
         distance: f32,
         pos: &mut Position,
-    ) -> impl Iterator<Item = PotentialCollision> {
+    ) -> impl Iterator<Item = &PotentialCollision> {
         gen move {
             let target = *pos + vec2(0., distance);
 
@@ -191,7 +192,7 @@ impl<'a> CollisionChecker<'a> {
                             distance.signum()
                         },
                     );
-                for collision in self.filter_and_get_collisions_at_position(check_pos) {
+                for collision in self.get_collisions_at_position(check_pos) {
                     let is_solid = collision.is_solid;
 
                     yield collision;

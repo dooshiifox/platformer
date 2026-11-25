@@ -17,7 +17,11 @@ impl Line {
         self.start + v * t
     }
 }
-impl super::collider::AnyCollider for Line {
+impl AnyCollider for Line {
+    fn render(&self, gizmos: &mut Gizmos, color: Color) {
+        gizmos.line_2d(self.start, self.end, color);
+    }
+
     fn top(&self) -> f32 {
         self.start.y.max(self.end.y)
     }
@@ -41,6 +45,10 @@ impl super::collider::AnyCollider for Line {
 
     fn intersects_circle(&self, circle: Circle) -> bool {
         circle.intersects_line(*self)
+    }
+
+    fn intersects_grid(&self, grid: &Grid) -> bool {
+        grid.intersects_line(*self)
     }
 
     fn intersects_point(&self, point: Vec2) -> bool {
