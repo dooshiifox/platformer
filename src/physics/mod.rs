@@ -42,6 +42,12 @@ component!(
     pub struct KillCollision;
 );
 
+component!(
+    /// The sprites offset to the [`Position`]
+    #[require(Position)]
+    pub struct SpriteOffset(pub Vec2);
+);
+
 /// The physics object's actual position in the world.
 #[derive(Default, PartialEq, Clone, Copy, Component, Reflect, Debug)]
 pub struct Position(Vec2);
@@ -50,11 +56,15 @@ impl Position {
         Self(pos)
     }
 
-    pub fn update(mut entities: Query<(&Position, &mut Transform), Changed<Position>>) {
+    pub fn update(
+        mut entities: Query<(&Position, Option<&SpriteOffset>, &mut Transform), Changed<Position>>,
+    ) {
         entities
             .par_iter_mut()
-            .for_each(|(position, mut transform)| {
-                transform.translation = position.to_point().extend(0.)
+            .for_each(|(position, offset, mut transform)| {
+                transform.translation = (position.to_point()
+                    + offset.map(|x| x.0).unwrap_or_default())
+                .extend(transform.translation.z);
                 // transform.translation = position.as_raw().extend(0.)
             });
     }

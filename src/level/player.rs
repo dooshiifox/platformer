@@ -291,11 +291,15 @@ impl Player {
 
     fn respawn_killed_players(
         mut commands: Commands,
-        mut players: Query<(Entity, &mut LinearVelocity, &mut Position), With<DeadPlayer>>,
+        mut players: Query<
+            (Entity, &mut PlayerInput, &mut LinearVelocity, &mut Position),
+            With<DeadPlayer>,
+        >,
     ) {
-        for (entity, mut velocity, mut transform) in &mut players {
+        for (entity, mut input, mut velocity, mut transform) in &mut players {
             velocity.0 = Vec2::ZERO;
             *transform = Position::new(vec2(0., 5.));
+            *input = PlayerInput::default();
             commands.entity(entity).remove::<DeadPlayer>();
         }
     }
