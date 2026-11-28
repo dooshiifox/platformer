@@ -21,6 +21,9 @@ smallvec = { version = "1.16.5", features = [
 zsars = "0.1.1"
 bitflags = "2.13.2"
 enum_dispatch = "0.3.13"
+thiserror = "2.0.21"
+itertools = "0.15.0"
+semver = "1.0.28"
 
 # Enable a small amount of optimization in the dev profile.
 [profile.dev]

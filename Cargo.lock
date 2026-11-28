@@ -4910,9 +4910,12 @@ dependencies = [
  "bevy-inspector-egui",
  "bitflags 2.13.2",
  "enum_dispatch",
+ "itertools 0.15.0",
  "log",
+ "semver",
  "serde",
  "smallvec",
+ "thiserror 2.0.21",
  "zsars",
 ]
 

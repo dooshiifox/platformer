@@ -8,6 +8,7 @@ mod math;
 mod physics;
 mod prelude;
 mod ui;
+mod user_types;
 
 use crate::prelude::*;
 
@@ -37,9 +38,9 @@ fn main() {
             physics::PhysicsPlugin,
             debug::DebugPlugin,
         ))
-        .insert_resource(Time::<Fixed>::from_duration(
-            std::time::Duration::from_secs_f64(1. / PHYSICS_HZ),
-        ))
+        .insert_resource(Time::<Fixed>::from_duration(Duration::from_secs_f64(
+            1. / PHYSICS_HZ,
+        )))
         .add_systems(Update, on_window_close)
         .run();
 }

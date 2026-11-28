@@ -1,9 +1,6 @@
-use std::{
-    ops::{Index, IndexMut},
-    str::FromStr,
-};
+use std::ops::{Index, IndexMut};
 
-use crate::{level::BlockType, prelude::*};
+use crate::{level::block::BlockType, prelude::*};
 
 #[derive(Resource, Debug, Reflect, Clone, PartialEq, Eq, InspectorOptions)]
 #[reflect(Resource, ReflectInspectorOptions)]
@@ -100,21 +97,21 @@ impl FromStr for Room {
     }
 }
 
-pub fn spawn(
-    room: Res<Room>,
-    mut commands: Commands,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<ColorMaterial>>,
-) {
-    let mut tiles = crate::physics::grid::Tiles::new(room.size);
-    for pos in room.iter() {
-        let block = room[pos];
-        if block == BlockType::Basic {
-            tiles.set((pos - room.bottom_left).as_uvec2(), true);
-        }
-        block.spawn(&mut commands, pos.x, pos.y, &mut meshes, &mut materials);
-    }
-
-    let center = (room.bottom_left.as_vec2() + room.size.as_vec2() / 2.) * 8.;
-    commands.spawn((Collider::grid(center, tiles), SolidCollision));
-}
+// pub fn spawn(
+//     room: Res<Room>,
+//     mut commands: Commands,
+//     mut meshes: ResMut<Assets<Mesh>>,
+//     mut materials: ResMut<Assets<ColorMaterial>>,
+// ) {
+//     let mut tiles = crate::physics::grid::Tiles::new(room.size);
+//     for pos in room.iter() {
+//         let block = room[pos];
+//         if block == BlockType::Basic {
+//             tiles.set((pos - room.bottom_left).as_uvec2(), true);
+//         }
+//         block.spawn(&mut commands, pos.x, pos.y, &mut meshes, &mut materials);
+//     }
+//
+//     let center = (room.bottom_left.as_vec2() + room.size.as_vec2() / 2.) * 8.;
+//     commands.spawn((Collider::grid(center, tiles), SolidCollision));
+// }

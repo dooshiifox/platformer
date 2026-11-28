@@ -87,14 +87,14 @@ impl Grid {
         self.tiles.check(tile_pos)
     }
 
-    pub fn set_tile_pos(&mut self, tile_pos: UVec2, collision: bool) {
-        if self.check_tile(tile_pos) == collision {
-            return;
-        }
-
-        let tiles = Arc::make_mut(&mut self.tiles);
-        tiles.set(tile_pos, collision);
-    }
+    // pub fn set_tile_pos(&mut self, tile_pos: UVec2, collision: bool) {
+    //     if self.check_tile(tile_pos) == collision {
+    //         return;
+    //     }
+    //
+    //     let tiles = Arc::make_mut(&mut self.tiles);
+    //     tiles.set(tile_pos, collision);
+    // }
 
     pub fn check(&self, pos: Position) -> bool {
         self.pos_to_tile_pos(pos)
@@ -102,12 +102,12 @@ impl Grid {
             .unwrap_or(false)
     }
 
-    pub fn set(&mut self, pos: Position, collision: bool) {
-        let Some(tile_pos) = self.pos_to_tile_pos(pos) else {
-            return;
-        };
-        self.set_tile_pos(tile_pos, collision)
-    }
+    // pub fn set(&mut self, pos: Position, collision: bool) {
+    //     let Some(tile_pos) = self.pos_to_tile_pos(pos) else {
+    //         return;
+    //     };
+    //     self.set_tile_pos(tile_pos, collision)
+    // }
 }
 
 impl AnyCollider for Grid {
