@@ -111,7 +111,6 @@ fn spawn_buttons(
                     Hovered::default(),
                     Node {
                         width: px(500),
-                        height: px(100),
                         justify_content: JustifyContent::Center,
                         align_items: AlignItems::Start,
                         display: bevy::ui::Display::Flex,
@@ -127,9 +126,26 @@ fn spawn_buttons(
                             fonts.heading()
                         ),
                         (
-                            Text::new(metadata.author.clone()),
-                            TextColor(BLACK.into()),
-                            fonts.body_sm()
+                            Node {
+                                width: percent(100),
+                                justify_content: JustifyContent::SpaceBetween,
+                                align_items: AlignItems::Center,
+                                display: bevy::ui::Display::Flex,
+                                flex_direction: FlexDirection::Row,
+                                ..default()
+                            },
+                            children![
+                                (
+                                    Text::new(metadata.author.clone()),
+                                    TextColor(BLACK.into()),
+                                    fonts.body_sm()
+                                ),
+                                (
+                                    Text::new(metadata.version.to_string()),
+                                    TextColor(BLACK.into()),
+                                    fonts.body_sm()
+                                )
+                            ]
                         )
                     ],
                 ));
