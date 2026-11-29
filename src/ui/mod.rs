@@ -1,3 +1,7 @@
+pub mod text;
+
+use bevy::asset::io::embedded::GetAssetServer;
+
 use crate::{level::TILE_SIZE, prelude::*};
 
 pub const GAME_SIZE: Vec2 = vec2(40. * TILE_SIZE as f32, 18. * TILE_SIZE as f32);
@@ -6,14 +10,16 @@ pub const ASPECT_RATIO: f32 = GAME_SIZE.x / GAME_SIZE.y;
 pub struct UiPlugin;
 impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, setup_camera)
+        let text_fonts = TextFonts::init(app.get_asset_server());
+        app.add_systems(ON_ENTER_LEVEL, setup_camera)
             .add_systems(
                 PostUpdate,
                 (update_camera_and_ui, update_camera_zoom)
                     .chain()
                     .before(TransformSystems::Propagate),
             )
-            .insert_resource(ClearColor(Color::srgb(0.5, 0.5, 0.5)));
+            .insert_resource(ClearColor(Color::srgb(0.5, 0.5, 0.5)))
+            .insert_resource(text_fonts);
     }
 }
 

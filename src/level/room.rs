@@ -2,8 +2,8 @@ use std::ops::{Index, IndexMut};
 
 use crate::{level::block::BlockType, prelude::*};
 
-#[derive(Resource, Debug, Reflect, Clone, PartialEq, Eq, InspectorOptions)]
-#[reflect(Resource, ReflectInspectorOptions)]
+#[derive(Debug, Reflect, Clone, PartialEq, Eq, InspectorOptions)]
+#[reflect(ReflectInspectorOptions)]
 pub struct Room {
     blocks: Vec<BlockType>,
     /// The bottom left corner. Scale by 8 to get the position
@@ -87,7 +87,6 @@ impl FromStr for Room {
                 room[uvec2(x as u32, real_y as u32)] = match char {
                     ' ' => BlockType::Air,
                     'x' => BlockType::Basic,
-                    '^' => BlockType::Spikes,
                     _ => return Err((x, real_y)),
                 }
             }

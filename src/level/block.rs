@@ -5,18 +5,12 @@ component!(
     #[require(Name::new("Block"))]
     pub struct Block;
 );
-component!(
-    /// Spikes that instantly kill the player.
-    #[require(KillCollision, Collider::rectangle(TILE_SIZE as f32, 3.), Name::new("Spikes"))]
-    pub struct Spikes;
-);
 
 #[derive(Resource, Debug, Reflect, Clone, PartialEq, Eq, Ord, PartialOrd, Default, Copy, Hash)]
 pub enum BlockType {
     #[default]
     Air,
     Basic,
-    Spikes,
 }
 impl BlockType {
     pub fn spawn(
@@ -40,13 +34,6 @@ impl BlockType {
                     TILE_SIZE as f32,
                 ))),
                 MeshMaterial2d::<ColorMaterial>(materials.add(Color::srgb(0.2, 0.2, 0.2))),
-            )),
-            BlockType::Spikes => commands.spawn((
-                Spikes,
-                Position::new(vec2(x, y - 2.5)),
-                SpriteOffset(vec2(0., 0.5)),
-                Mesh2d(meshes.add(bevy::prelude::Rectangle::new(TILE_SIZE as f32, 3.))),
-                MeshMaterial2d::<ColorMaterial>(materials.add(Color::srgb(1., 0.2, 0.2))),
             )),
         };
     }

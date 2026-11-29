@@ -1,12 +1,16 @@
 #![allow(clippy::type_complexity, reason = "bevy queries get big")]
 #![feature(gen_blocks)]
+#![feature(ptr_cast_slice)]
 
 mod debug;
 mod level;
 mod macros;
+mod main_menu;
 mod math;
 mod physics;
+mod player;
 mod prelude;
+mod state;
 mod ui;
 mod user_types;
 
@@ -37,10 +41,14 @@ fn main() {
             ui::UiPlugin,
             physics::PhysicsPlugin,
             debug::DebugPlugin,
+            player::PlayerPlugin,
+            main_menu::MainMenuPlugin,
         ))
         .insert_resource(Time::<Fixed>::from_duration(Duration::from_secs_f64(
             1. / PHYSICS_HZ,
         )))
+        .insert_state(GameState::default())
+        .add_computed_state::<state::InLevel>()
         .add_systems(Update, on_window_close)
         .run();
 }

@@ -5,14 +5,15 @@ use crate::prelude::*;
 pub struct PlayerPlugin;
 impl Plugin for PlayerPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, Player::spawn)
+        app.add_systems(ON_ENTER_LEVEL, Player::spawn)
             .add_systems(
                 Update,
                 (
                     Player::respawn_player.run_if(input_just_pressed(KeyCode::KeyR)),
                     PlayerInput::update_input,
                 )
-                    .chain(),
+                    .chain()
+                    .run_in_level(),
             )
             .add_systems(
                 FixedUpdate,
@@ -28,7 +29,8 @@ impl Plugin for PlayerPlugin {
                     Player::kill_player,
                     Player::respawn_killed_players,
                 )
-                    .chain(),
+                    .chain()
+                    .run_in_level(),
             );
     }
 }
