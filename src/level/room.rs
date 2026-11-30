@@ -2,21 +2,42 @@ use std::ops::{Index, IndexMut};
 
 use crate::{level::block::BlockType, prelude::*};
 
-#[derive(Debug, Reflect, Clone, PartialEq, Eq, InspectorOptions)]
+#[derive(Debug, Reflect, Clone, PartialEq, InspectorOptions)]
+struct GameEntity {
+    ty: Identifier,
+    position: Vec2,
+    attrs: HashMap<Identifier, String>,
+}
+impl GameEntity {
+    pub fn get_str(&self, id: &Identifier) -> Option<&String> {
+        self.attrs.get(id)
+    }
+
+    pub fn get<T: FromStr>(&self, id: &Identifier) -> Option<Result<T, T::Err>> {
+        self.get_str(id).map(|s| s.parse())
+    }
+}
+
+#[derive(Debug, Reflect, Clone, PartialEq, InspectorOptions)]
 #[reflect(ReflectInspectorOptions)]
 pub struct Room {
+    name: String,
     blocks: Vec<BlockType>,
     /// The bottom left corner. Scale by 8 to get the position
     bottom_left: IVec2,
     /// The size of the room. Scale by 8 to get the position
     size: UVec2,
+    /// All entities
+    entities: HashMap<u64, GameEntity>,
 }
 impl Room {
-    pub fn new(width: u32, height: u32) -> Room {
+    pub fn new(name: impl ToString, width: u32, height: u32) -> Room {
         Room {
+            name: name.to_string(),
             blocks: vec![BlockType::Air; (height * width) as usize],
             bottom_left: ivec2(-2, -10),
             size: uvec2(width, height),
+            entities: default(),
         }
     }
 
@@ -71,28 +92,6 @@ impl IndexMut<IVec2> for Room {
     fn index_mut(&mut self, index: IVec2) -> &mut Self::Output {
         let index = self.get_index(index);
         &mut self.blocks[index]
-    }
-}
-
-impl FromStr for Room {
-    type Err = (usize, usize);
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let width = s.lines().map(|x| x.chars().count()).max().unwrap_or(1);
-        let height = s.lines().count();
-        let mut room = Room::new(width as u32, height as u32);
-        for (y, line) in s.lines().enumerate() {
-            let real_y = height - y - 1;
-            for (x, char) in line.chars().enumerate() {
-                room[uvec2(x as u32, real_y as u32)] = match char {
-                    ' ' => BlockType::Air,
-                    'x' => BlockType::Basic,
-                    _ => return Err((x, real_y)),
-                }
-            }
-        }
-
-        Ok(room)
     }
 }
 

@@ -1,13 +1,16 @@
 mod block;
 mod entity;
-mod parser;
+pub mod format;
 mod room;
 
 use std::path::Path;
 
-use bevy::asset::{AssetLoader, AssetPath, AsyncReadExt, io::embedded::GetAssetServer};
+use bevy::asset::{AssetLoader, AssetPath, io::embedded::GetAssetServer};
 
-use crate::{level::room::Room, prelude::*};
+use crate::{
+    level::{format::IdMap, room::Room},
+    prelude::*,
+};
 
 pub const TILE_SIZE: u32 = 8;
 
@@ -44,6 +47,7 @@ pub struct LevelMetadata {
     pub author: String,
     #[reflect(ignore)]
     pub version: Version,
+    pub extra: IdMap,
 }
 
 #[derive(Reflect, PartialEq, Eq, Debug, Hash, Clone, Copy, Default)]
@@ -51,7 +55,7 @@ pub struct LevelMetadataLoader;
 impl AssetLoader for LevelMetadataLoader {
     type Asset = LevelMetadata;
     type Settings = ();
-    type Error = parser::ParseLevelError;
+    type Error = format::ParseLevelError;
 
     fn load(
         &self,
@@ -66,6 +70,7 @@ impl AssetLoader for LevelMetadataLoader {
 #[derive(PartialEq, Debug, Reflect, Asset)]
 pub struct Level {
     pub metadata: LevelMetadata,
+
     pub rooms: HashMap<String, Room>,
 }
 #[derive(Reflect, PartialEq, Eq, Debug, Hash, Clone, Copy, Default)]
@@ -73,7 +78,7 @@ pub struct LevelLoader;
 impl AssetLoader for LevelLoader {
     type Asset = Level;
     type Settings = ();
-    type Error = parser::ParseLevelError;
+    type Error = format::ParseLevelError;
 
     fn load(
         &self,

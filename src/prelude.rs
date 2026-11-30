@@ -1,5 +1,6 @@
 pub use crate::{
     component,
+    helper_types::{id::Identifier, version::Version},
     math::Approach,
     physics::{
         AnyCollider, Circle, Collider, CollisionDirection, DetectionCollision, Grid, KillCollision,
@@ -10,7 +11,6 @@ pub use crate::{
     resource,
     state::{GameState, ON_ENTER_LEVEL, RunInState},
     ui::text::TextFonts,
-    user_types::{id::Identifier, version::Version},
 };
 pub use bevy::{
     ecs::system::SystemParam, math::FloatPow, platform::collections::HashMap, prelude::*,

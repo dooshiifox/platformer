@@ -56,17 +56,17 @@ impl Plugin for DebugPlugin {
         }
     }
 
-    fn finish(&self, app: &mut App) {
-        #[cfg(debug_assertions)]
-        {
-            use bevy::ecs::schedule::{LogLevel, ScheduleBuildSettings};
-            app.configure_schedules(ScheduleBuildSettings {
-                ambiguity_detection: LogLevel::Warn,
-                // use_shortnames: false,
-                ..default()
-            });
-        }
-    }
+    // fn finish(&self, app: &mut App) {
+    //     #[cfg(debug_assertions)]
+    //     {
+    //         use bevy::ecs::schedule::{LogLevel, ScheduleBuildSettings};
+    //         app.configure_schedules(ScheduleBuildSettings {
+    //             ambiguity_detection: LogLevel::Warn,
+    //             // use_shortnames: false,
+    //             ..default()
+    //         });
+    //     }
+    // }
 }
 
 resource!(

@@ -1,8 +1,10 @@
+use std::io::Write;
+
 use bevy::{
     asset::AssetPath,
     color::palettes::css::{BLACK, WHITE_SMOKE},
     picking::hover::Hovered,
-    ui_widgets::{Activate, Button, observe},
+    ui_widgets::{observe, Activate, Button},
 };
 
 use crate::prelude::*;
@@ -24,7 +26,30 @@ component!(
     pub struct ListOfLevels;
 );
 
-pub fn spawn_menu(mut commands: Commands) {
+pub fn spawn_menu(mut commands: Commands, fonts: Res<TextFonts>) {
+    let observer = observe(move |_activate: On<Activate>| {
+        let mut level = crate::level::Level {
+            metadata: crate::level::LevelMetadata {
+                format: 1,
+                id: ":test".parse().unwrap(),
+                name: "Test Level".into(),
+                author: "dooshii".into(),
+                version: "0.0.1-alpha.0".parse().unwrap(),
+                extra: default(),
+            },
+            rooms: default(),
+        };
+        level.metadata.extra.insert(
+            "mod:example".parse().unwrap(),
+            crate::level::format::ParsedValue::F32(0.78),
+        );
+
+        std::fs::File::create("assets/test.level")
+            .unwrap()
+            .write_all(&level.to_bytes())
+            .unwrap();
+    });
+
     commands.spawn((
         Name::new("MainMenuRoot"),
         Node {
@@ -39,6 +64,26 @@ pub fn spawn_menu(mut commands: Commands) {
         },
         ListOfLevels,
         DespawnOnExit::<GameState>(GameState::MainMenu),
+        children![(
+            Button,
+            observer,
+            Hovered::default(),
+            Node {
+                width: px(500),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Start,
+                display: bevy::ui::Display::Flex,
+                flex_direction: FlexDirection::Column,
+                padding: UiRect::axes(px(32.), px(16.)),
+                ..default()
+            },
+            BackgroundColor(WHITE_SMOKE.into()),
+            children![(
+                Text::new("Write Example Level"),
+                TextColor(BLACK.into()),
+                fonts.heading()
+            ),],
+        )],
     ));
     commands.spawn((Camera2d, DespawnOnExit::<GameState>(GameState::MainMenu)));
 }

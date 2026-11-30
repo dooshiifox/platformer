@@ -21,3 +21,10 @@ impl Default for Version {
         Self(semver::Version::new(0, 0, 1))
     }
 }
+impl FromStr for Version {
+    type Err = semver::Error;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        semver::Version::from_str(s).map(Self)
+    }
+}

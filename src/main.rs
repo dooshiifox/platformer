@@ -1,8 +1,10 @@
 #![allow(clippy::type_complexity, reason = "bevy queries get big")]
+#![allow(async_fn_in_trait, reason = "allowed if in your own code only")]
 #![feature(gen_blocks)]
 #![feature(ptr_cast_slice)]
 
 mod debug;
+mod helper_types;
 mod level;
 mod macros;
 mod main_menu;
@@ -12,7 +14,6 @@ mod player;
 mod prelude;
 mod state;
 mod ui;
-mod user_types;
 
 use crate::prelude::*;
 
