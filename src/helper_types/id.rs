@@ -1,12 +1,69 @@
+use std::ops::Deref;
+
 use crate::prelude::*;
 
 const SEPARATOR: &str = ":";
 const DEFAULT_NAMESPACE: &str = "vanilla";
 
+/// One segment of an [`Identifier`]. This is optimised for cloning and const
+/// creation over a standard [`String`] or [`Arc<str>`].
+#[derive(Eq, Debug, Resource, Reflect, Clone)]
+enum IdentifierPart {
+    Static(&'static str),
+    Shared(Arc<str>),
+}
+impl std::ops::Deref for IdentifierPart {
+    type Target = str;
+
+    fn deref(&self) -> &Self::Target {
+        match self {
+            IdentifierPart::Static(str) => str,
+            IdentifierPart::Shared(str) => str,
+        }
+    }
+}
+impl PartialEq for IdentifierPart {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Static(a), Self::Static(b)) => *a == *b,
+            (Self::Shared(a), Self::Shared(b)) => *a == *b,
+            _ => self.deref() == other.deref(),
+        }
+    }
+}
+impl std::hash::Hash for IdentifierPart {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.deref().hash(state);
+    }
+}
+impl Display for IdentifierPart {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.deref())
+    }
+}
+
+/// An identifier that allows for referring to values with a namespace. This is
+/// done to prevent collisions between ids used throughout the codebase with
+/// potential mods.
+///
+/// This is based off Minecraft's [`Identifier`](https://mcsrc.dev/2/26.3/net/minecraft/resources/Identifier)
+/// type.
 #[derive(PartialEq, Eq, Debug, Resource, Reflect, Clone, Hash)]
 pub struct Identifier {
-    namespace: String,
-    path: String,
+    namespace: IdentifierPart,
+    path: IdentifierPart,
+}
+impl Identifier {
+    pub const fn const_new(namespace: &'static str, path: &'static str) -> Self {
+        Self {
+            namespace: IdentifierPart::Static(namespace),
+            path: IdentifierPart::Static(path),
+        }
+    }
+
+    pub const fn const_vanilla(path: &'static str) -> Self {
+        Self::const_new(DEFAULT_NAMESPACE, path)
+    }
 }
 impl Display for Identifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -40,8 +97,8 @@ impl FromStr for Identifier {
         }
 
         Ok(Self {
-            namespace: namespace.into(),
-            path: path.into(),
+            namespace: IdentifierPart::Shared(Arc::from(namespace)),
+            path: IdentifierPart::Shared(Arc::from(path)),
         })
     }
 }

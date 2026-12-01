@@ -1,6 +1,6 @@
 use bevy::ecs::schedule::ScheduleConfigs;
 
-use crate::prelude::*;
+use crate::{level::Level, prelude::*};
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default, States)]
 pub enum GameState {
@@ -8,6 +8,7 @@ pub enum GameState {
     MainMenu,
     Level {
         id: Identifier,
+        handle: Handle<Level>,
     },
 }
 

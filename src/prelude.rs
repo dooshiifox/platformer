@@ -19,4 +19,4 @@ pub use bevy_inspector_egui::{InspectorOptions, inspector_options::ReflectInspec
 pub use bitflags::bitflags;
 pub use itertools::Itertools;
 pub use smallvec::{SmallVec, smallvec};
-pub use std::{fmt::Display, str::FromStr, time::Duration};
+pub use std::{fmt::Display, str::FromStr, sync::Arc, time::Duration};

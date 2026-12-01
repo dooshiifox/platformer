@@ -4,7 +4,7 @@ pub mod parser;
 
 use std::fmt::Debug;
 
-pub use parse_value::{IdMap, ParsedValue};
+pub use parse_value::{IdMap, Value};
 
 use crate::{
     level::{
@@ -94,15 +94,15 @@ impl LevelMetadata {
 }
 
 impl Level {
-    pub fn from_bytes(bytes: &[u8]) -> Result<Level, ParseLevelError> {
-        let mut parser = Parser::new_bytes(bytes);
-        let future = std::pin::pin!(Self::from_parser(&mut parser));
-        let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
-        match Future::poll(future, &mut cx) {
-            std::task::Poll::Ready(result) => result,
-            std::task::Poll::Pending => panic!("Unexpected async work on bytes"),
-        }
-    }
+    // pub fn from_bytes(bytes: &[u8]) -> Result<Level, ParseLevelError> {
+    //     let mut parser = Parser::new_bytes(bytes);
+    //     let future = std::pin::pin!(Self::from_parser(&mut parser));
+    //     let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+    //     match Future::poll(future, &mut cx) {
+    //         std::task::Poll::Ready(result) => result,
+    //         std::task::Poll::Pending => panic!("Unexpected async work on bytes"),
+    //     }
+    // }
 
     pub async fn from_reader(
         reader: &mut dyn bevy::asset::io::Reader,
@@ -188,4 +188,39 @@ pub enum ParseLevelError {
     Name(GetError),
     #[error("Empty name field")]
     EmptyName,
+
+    ///
+    /// ROOM
+    ///
+    #[error(transparent)]
+    RoomMap(ReadValueError),
+
+    #[error(transparent)]
+    RoomName(GetError),
+    #[error("Empty room name")]
+    EmptyRoomName,
+
+    #[error(transparent)]
+    RoomBlocks(GetError),
+
+    #[error(transparent)]
+    RoomPos(GetError),
+
+    #[error(transparent)]
+    RoomSize(GetError),
+
+    #[error(transparent)]
+    RoomEntitiesType(GetError),
+
+    ///
+    /// ROOM ENTITY
+    ///
+    #[error(transparent)]
+    EntityIndex(GetError),
+
+    #[error(transparent)]
+    EntityType(GetError),
+
+    #[error(transparent)]
+    EntityPosition(GetError),
 }

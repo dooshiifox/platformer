@@ -1,6 +1,6 @@
 use bevy::asset::AsyncReadExt;
 
-use super::parse_value::ParseValue;
+use super::parse_value::ByteReadWrite;
 use crate::prelude::*;
 use std::fmt::Debug;
 
@@ -114,6 +114,10 @@ impl<'a> Parser<'a> {
         Ok(bytes)
     }
 
+    pub async fn has_more(&mut self) -> bool {
+        self.read_at(self.index).await.is_some()
+    }
+
     pub fn known_remaining_bytes(&self) -> &[u8] {
         let buffer = self.buffer();
         if self.index >= buffer.len() {
@@ -134,7 +138,7 @@ impl<'a> Parser<'a> {
         self.known_remaining_bytes()
     }
 
-    pub async fn get<T: ParseValue>(&mut self) -> Result<T, ReadValueError> {
+    pub async fn get<T: ByteReadWrite>(&mut self) -> Result<T, ReadValueError> {
         T::read(self).await
     }
 

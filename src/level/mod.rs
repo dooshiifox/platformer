@@ -1,7 +1,6 @@
-mod block;
-mod entity;
+pub mod entity;
 pub mod format;
-mod room;
+pub mod room;
 
 use std::path::Path;
 
@@ -20,7 +19,8 @@ impl Plugin for LevelPlugin {
         app.init_asset::<LevelMetadata>()
             .register_asset_loader(LevelMetadataLoader)
             .init_asset::<Level>()
-            .register_asset_loader(LevelLoader);
+            .register_asset_loader(LevelLoader)
+            .add_systems(Update, room::spawn.run_in_level());
         let available_levels = AvailableLevels::init(app.get_asset_server());
         app.insert_resource(available_levels);
 
@@ -43,8 +43,8 @@ impl Plugin for LevelPlugin {
 pub struct LevelMetadata {
     pub format: u32,
     pub id: Identifier,
-    pub name: String,
-    pub author: String,
+    pub name: Arc<str>,
+    pub author: Arc<str>,
     #[reflect(ignore)]
     pub version: Version,
     pub extra: IdMap,
@@ -71,7 +71,7 @@ impl AssetLoader for LevelMetadataLoader {
 pub struct Level {
     pub metadata: LevelMetadata,
 
-    pub rooms: HashMap<String, Room>,
+    pub rooms: Vec<Room>,
 }
 #[derive(Reflect, PartialEq, Eq, Debug, Hash, Clone, Copy, Default)]
 pub struct LevelLoader;

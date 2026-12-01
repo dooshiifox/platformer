@@ -4,7 +4,7 @@ use bevy::{
     asset::AssetPath,
     color::palettes::css::{BLACK, WHITE_SMOKE},
     picking::hover::Hovered,
-    ui_widgets::{observe, Activate, Button},
+    ui_widgets::{Activate, Button, observe},
 };
 
 use crate::prelude::*;
@@ -13,10 +13,13 @@ pub struct MainMenuPlugin;
 impl Plugin for MainMenuPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<LevelMetadataMessage>()
+            .add_message::<LoadLevelMessage>()
             .add_systems(OnEnter(GameState::MainMenu), spawn_menu)
             .add_systems(
                 Update,
-                (update_buttons, spawn_buttons).chain().run_in_menu(),
+                (((update_buttons, spawn_buttons).chain(), play), load_level)
+                    .chain()
+                    .run_in_menu(),
             );
     }
 }
@@ -31,7 +34,7 @@ pub fn spawn_menu(mut commands: Commands, fonts: Res<TextFonts>) {
         let mut level = crate::level::Level {
             metadata: crate::level::LevelMetadata {
                 format: 1,
-                id: ":test".parse().unwrap(),
+                id: Identifier::const_vanilla("test_level"),
                 name: "Test Level".into(),
                 author: "dooshii".into(),
                 version: "0.0.1-alpha.0".parse().unwrap(),
@@ -40,9 +43,39 @@ pub fn spawn_menu(mut commands: Commands, fonts: Res<TextFonts>) {
             rooms: default(),
         };
         level.metadata.extra.insert(
-            "mod:example".parse().unwrap(),
-            crate::level::format::ParsedValue::F32(0.78),
+            Identifier::const_new("mod", "id"),
+            crate::level::format::Value::F32(0.78),
         );
+        level.rooms.push(crate::level::room::Room {
+            name: Arc::from("test room"),
+            #[rustfmt::skip]
+            blocks: Arc::from([
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            ]),
+            bottom_left: ivec2(-20, -8),
+            size: uvec2(40, 20),
+            entities: default(),
+            extra: default(),
+        });
 
         std::fs::File::create("assets/test.level")
             .unwrap()
@@ -87,6 +120,9 @@ pub fn spawn_menu(mut commands: Commands, fonts: Res<TextFonts>) {
     ));
     commands.spawn((Camera2d, DespawnOnExit::<GameState>(GameState::MainMenu)));
 }
+
+#[derive(Clone, PartialEq, Eq, Message, Reflect, Debug)]
+struct LoadLevelMessage(Identifier);
 
 #[derive(Clone, PartialEq, Eq, Message, Reflect, Debug)]
 enum LevelMetadataMessage {
@@ -145,8 +181,8 @@ fn spawn_buttons(
 
                 let id = metadata.id.clone();
                 let observer = observe(
-                    move |_activate: On<Activate>, mut next_state: ResMut<NextState<GameState>>| {
-                        next_state.set(GameState::Level { id: id.clone() });
+                    move |_activate: On<Activate>, mut msg: MessageWriter<LoadLevelMessage>| {
+                        msg.write(LoadLevelMessage(id.clone()));
                     },
                 );
 
@@ -166,7 +202,7 @@ fn spawn_buttons(
                     BackgroundColor(WHITE_SMOKE.into()),
                     children![
                         (
-                            Text::new(metadata.name.clone()),
+                            Text::new(metadata.name.to_string()),
                             TextColor(BLACK.into()),
                             fonts.heading()
                         ),
@@ -181,7 +217,7 @@ fn spawn_buttons(
                             },
                             children![
                                 (
-                                    Text::new(metadata.author.clone()),
+                                    Text::new(metadata.author.to_string()),
                                     TextColor(BLACK.into()),
                                     fonts.body_sm()
                                 ),
@@ -199,5 +235,30 @@ fn spawn_buttons(
                 info!("change to {identifier}. this is not yet done");
             }
         }
+    }
+}
+
+fn play(mut msgs: MessageWriter<LoadLevelMessage>, keyboard: Res<ButtonInput<KeyCode>>) {
+    if keyboard.any_pressed([KeyCode::Space, KeyCode::Enter]) {
+        msgs.write(LoadLevelMessage(Identifier::const_vanilla("test_level")));
+    }
+}
+
+fn load_level(
+    mut msgs: MessageReader<LoadLevelMessage>,
+    mut next_state: ResMut<NextState<GameState>>,
+    level_list: Res<crate::level::AvailableLevels>,
+    levels: Res<Assets<crate::level::LevelMetadata>>,
+    asset_server: Res<AssetServer>,
+) {
+    for msg in msgs.read() {
+        let Some((path, _, _)) = level_list.get(&levels, &msg.0) else {
+            warn!("tried to load invalid level {}", msg.0);
+            continue;
+        };
+        next_state.set(GameState::Level {
+            id: msg.0.clone(),
+            handle: asset_server.load(path),
+        });
     }
 }

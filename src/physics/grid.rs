@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use crate::prelude::*;
 
 #[derive(Clone, Debug, PartialEq, Reflect, InspectorOptions)]
