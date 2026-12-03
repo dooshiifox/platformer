@@ -1,8 +1,8 @@
 use crate::{
-    level::{
+    game::level::{
         Level, LevelMetadata,
         format::{IdMap, ParseLevelError, Value, parse_value::ByteReadWrite, parser::Parser},
-        room::Room,
+        room::{Room, RoomEntity},
     },
     prelude::*,
 };
@@ -174,7 +174,7 @@ pub async fn parse_room<'a>(parser: &mut Parser<'a>) -> Result<Room, ParseLevelE
 
             Ok((
                 id,
-                crate::level::room::RoomEntity {
+                RoomEntity {
                     ty,
                     pos,
                     attrs: entity,

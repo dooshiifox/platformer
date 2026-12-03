@@ -55,7 +55,7 @@ const RESPAWN_DURATION: Duration = Duration::from_millis(400);
 
 component!(
     /// The current player.
-    #[require(PlayerInput, Collider::rectangle(8., 12.), LinearVelocity)]
+    #[require(PlayerInput, Collider::rectangle(TILE_SIZE_F, TILE_SIZE_F * 1.5), LinearVelocity)]
     pub struct Player;
 );
 component!(
@@ -175,7 +175,7 @@ impl Player {
             #Player
             Player
             Transform::from_xyz(0., 5., 1.)
-            Mesh2d({ meshes.add(bevy::prelude::Rectangle::new(8., 12.)) })
+            Mesh2d({ meshes.add(bevy::prelude::Rectangle::new(TILE_SIZE_F, TILE_SIZE_F * 1.5)) })
             MeshMaterial2d::<ColorMaterial>({ materials.add(Color::srgb(0., 1., 0.)) })
             on(Self::respawn_player)
         };

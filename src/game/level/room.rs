@@ -1,7 +1,7 @@
 use std::ops::Index;
 
 use crate::{
-    level::{Level, TILE_SIZE, format::IdMap},
+    game::level::{Level, format::IdMap},
     prelude::*,
 };
 
@@ -24,9 +24,9 @@ pub struct Room {
     /// 012
     /// ```
     pub blocks: Arc<[u8]>,
-    /// The bottom left corner. Scale by 8 to get the position
+    /// The bottom left corner. Scale by TILE_SIZE to get the position
     pub bottom_left: IVec2,
-    /// The size of the room. Scale by 8 to get the position
+    /// The size of the room. Scale by TILE_SIZE to get the position
     pub size: UVec2,
     /// All entities
     pub entities: HashMap<u64, RoomEntity>,
@@ -68,14 +68,11 @@ impl Room {
             return;
         }
 
-        let x = ((pos.x as i32 + self.left()) * TILE_SIZE as i32) as f32;
-        let y = ((pos.y as i32 + self.bottom()) * TILE_SIZE as i32) as f32;
+        let x = ((pos.x as i32 + self.left()) * TILE_SIZE_I) as f32;
+        let y = ((pos.y as i32 + self.bottom()) * TILE_SIZE_I) as f32;
 
         let mut meshes = world.resource_mut::<Assets<Mesh>>();
-        let mesh = meshes.add(bevy::prelude::Rectangle::new(
-            TILE_SIZE as f32,
-            TILE_SIZE as f32,
-        ));
+        let mesh = meshes.add(bevy::prelude::Rectangle::new(TILE_SIZE_F, TILE_SIZE_F));
 
         let mut materials = world.resource_mut::<Assets<ColorMaterial>>();
         let material = materials.add(Color::srgb(0.2, 0.2, 0.2));
@@ -136,13 +133,13 @@ pub fn spawn(world: &mut World) {
             }
         }
 
-        let center = (room.bottom_left.as_vec2() + room.size.as_vec2() / 2.) * 8.;
+        let center = (room.bottom_left.as_vec2() + room.size.as_vec2() / 2.) * TILE_SIZE_F;
         world.spawn((
             Collider::grid(center, tiles),
             SolidCollision,
             DespawnOnExit(state.clone()),
         ));
 
-        super::entity::spawn_entities(world, room_id, &room.entities);
+        crate::game::entity::spawn_entities(world, room_id, &room.entities);
     }
 }

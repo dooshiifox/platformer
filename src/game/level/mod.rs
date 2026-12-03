@@ -1,5 +1,3 @@
-pub mod editor;
-pub mod entity;
 pub mod format;
 pub mod room;
 
@@ -7,12 +5,7 @@ use std::path::Path;
 
 use bevy::asset::{AssetLoader, AssetPath, io::embedded::GetAssetServer};
 
-use crate::{
-    level::{format::IdMap, room::Room},
-    prelude::*,
-};
-
-pub const TILE_SIZE: u32 = 8;
+use crate::{game::level::format::IdMap, prelude::*};
 
 pub struct LevelPlugin;
 impl Plugin for LevelPlugin {
@@ -85,7 +78,7 @@ impl AssetLoader for LevelMetadataLoader {
 pub struct Level {
     pub metadata: LevelMetadata,
 
-    pub rooms: HashMap<u32, Room>,
+    pub rooms: HashMap<u32, room::Room>,
 }
 #[derive(Reflect, PartialEq, Eq, Debug, Hash, Clone, Copy, Default)]
 pub struct LevelLoader;
@@ -128,7 +121,7 @@ impl AvailableLevels {
 
     pub fn get<'m>(
         &self,
-        metadata: &'m Assets<crate::level::LevelMetadata>,
+        metadata: &'m Assets<LevelMetadata>,
         id: &Identifier,
     ) -> Option<(AssetPath<'static>, Handle<LevelMetadata>, &'m LevelMetadata)> {
         self.levels

@@ -2,9 +2,9 @@ pub mod text;
 
 use bevy::asset::io::embedded::GetAssetServer;
 
-use crate::{level::TILE_SIZE, prelude::*};
+use crate::prelude::*;
 
-pub const GAME_SIZE: Vec2 = vec2(40. * TILE_SIZE as f32, 18. * TILE_SIZE as f32);
+pub const GAME_SIZE: Vec2 = vec2(40. * TILE_SIZE_F, 20. * TILE_SIZE_F);
 pub const ASPECT_RATIO: f32 = GAME_SIZE.x / GAME_SIZE.y;
 
 pub struct UiPlugin;
@@ -84,7 +84,7 @@ pub fn update_camera_and_ui(
     let Some(player_pos) = players.iter().next() else {
         return;
     };
-    const TOLERANCE: Vec2 = vec2(8. * 5., 8. * 4.);
+    const TOLERANCE: Vec2 = vec2(TILE_SIZE_F * 5., TILE_SIZE_F * 4.);
     let difference = player_pos.translation - ui.translation;
     let target_x = (difference.x.abs() - TOLERANCE.x).max(0.) * difference.x.signum();
     let target_y = (difference.y.abs() - TOLERANCE.y).max(0.) * difference.y.signum();

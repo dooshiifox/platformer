@@ -7,7 +7,7 @@ use std::fmt::Debug;
 pub use parse_value::{IdMap, Value};
 
 use crate::{
-    level::{
+    game::level::{
         Level, LevelMetadata,
         format::{
             parse_value::GetError,

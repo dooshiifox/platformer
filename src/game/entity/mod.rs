@@ -5,7 +5,10 @@ use std::{
 
 use bevy::utils::TypeIdHashMap;
 
-use crate::{level::format::IdMap, prelude::*};
+use crate::{
+    game::level::{format::IdMap, room::RoomEntity},
+    prelude::*,
+};
 
 pub mod spikes;
 
@@ -86,11 +89,7 @@ struct GameEntityComponent {
     room: u32,
 }
 
-pub fn spawn_entities(
-    world: &mut World,
-    room_id: u32,
-    entities: &HashMap<u64, super::room::RoomEntity>,
-) {
+pub fn spawn_entities(world: &mut World, room_id: u32, entities: &HashMap<u64, RoomEntity>) {
     // Spawn all entities
     for (entity_id, entity_data) in entities {
         let lock = GAME_ENTITY_REGISTRY.read();

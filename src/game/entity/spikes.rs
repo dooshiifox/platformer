@@ -1,21 +1,22 @@
-use crate::{
-    level::{TILE_SIZE, entity::GameEntity, format::IdMap},
-    prelude::*,
-};
+use crate::{game::level::format::IdMap, prelude::*};
 
 component!(
     /// Spikes that instantly kill the player.
-    #[require(KillCollision, Collider::rectangle(TILE_SIZE as f32, 3.), Name::new("Spikes"))]
+    #[require(
+        KillCollision,
+        Collider::rectangle(TILE_SIZE_F, 3.),
+        Name::new("Spikes")
+    )]
     pub struct Spikes;
 );
-impl GameEntity for Spikes {
+impl super::GameEntity for Spikes {
     fn id() -> Identifier {
         Identifier::const_vanilla("spikes")
     }
 
     fn spawn(world: &mut World, _pos: Vec2, _map: &IdMap) -> impl Bundle {
         let mut meshes = world.resource_mut::<Assets<Mesh>>();
-        let mesh = meshes.add(bevy::prelude::Rectangle::new(TILE_SIZE as f32, 3.));
+        let mesh = meshes.add(bevy::prelude::Rectangle::new(TILE_SIZE_F, 3.));
 
         let mut materials = world.resource_mut::<Assets<ColorMaterial>>();
         let material = materials.add(Color::srgb(1., 0.2, 0.2));
@@ -29,7 +30,7 @@ impl GameEntity for Spikes {
         )
     }
 
-    fn encode() -> crate::level::format::IdMap {
+    fn encode() -> IdMap {
         todo!()
     }
 }

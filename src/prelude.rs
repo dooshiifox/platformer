@@ -1,5 +1,6 @@
 pub use crate::{
     component,
+    game::player::Player,
     helper_types::{id::Identifier, version::Version},
     math::Approach,
     physics::{
@@ -7,7 +8,6 @@ pub use crate::{
         Line, LinearVelocity, PlayerCollisionEvent, Position, Rectangle, SolidCollision,
         SpriteOffset, Tiles, WillCollide,
     },
-    player::Player,
     resource,
     state::{GameState, LevelState, OnLevelLoaded, RunInState},
     ui::text::TextFonts,
@@ -20,3 +20,7 @@ pub use bitflags::bitflags;
 pub use itertools::Itertools;
 pub use smallvec::{SmallVec, smallvec};
 pub use std::{fmt::Display, str::FromStr, sync::Arc, time::Duration};
+
+pub const TILE_SIZE: u32 = 8;
+pub const TILE_SIZE_F: f32 = TILE_SIZE as f32;
+pub const TILE_SIZE_I: i32 = TILE_SIZE as i32;

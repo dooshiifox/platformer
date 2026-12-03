@@ -6,13 +6,12 @@
 #![feature(sync_nonpoison)]
 
 mod debug;
+mod game;
 mod helper_types;
-mod level;
 mod macros;
 mod main_menu;
 mod math;
 mod physics;
-mod player;
 mod prelude;
 mod state;
 mod ui;
@@ -23,8 +22,6 @@ use crate::prelude::*;
 pub const PHYSICS_HZ: f64 = 60.;
 
 fn main() {
-    level::entity::GameEntityRegistry::register_all();
-
     App::new()
         .add_plugins((
             DefaultPlugins.set(WindowPlugin {
@@ -42,11 +39,10 @@ fn main() {
                 ..default()
             }),
             bevy::settings::SettingsPlugin::new("dev.dooshii.platformer"),
-            level::LevelPlugin,
+            game::GamePlugin,
             ui::UiPlugin,
             physics::PhysicsPlugin,
             debug::DebugPlugin,
-            player::PlayerPlugin,
             main_menu::MainMenuPlugin,
             state::StatePlugin,
         ))

@@ -7,7 +7,14 @@ use bevy::{
     ui_widgets::{Activate, Button, observe},
 };
 
-use crate::{level::room::RoomEntity, prelude::*};
+use crate::{
+    game::level::{
+        AvailableLevels, Level, LevelMetadata,
+        format::Value,
+        room::{Room, RoomEntity},
+    },
+    prelude::*,
+};
 
 pub struct MainMenuPlugin;
 impl Plugin for MainMenuPlugin {
@@ -31,8 +38,8 @@ component!(
 
 pub fn spawn_menu(mut commands: Commands, fonts: Res<TextFonts>) {
     let observer = observe(move |_activate: On<Activate>| {
-        let mut level = crate::level::Level {
-            metadata: crate::level::LevelMetadata {
+        let mut level = Level {
+            metadata: LevelMetadata {
                 format: 1,
                 id: Identifier::const_vanilla("test_level"),
                 name: "Test Level".into(),
@@ -42,11 +49,11 @@ pub fn spawn_menu(mut commands: Commands, fonts: Res<TextFonts>) {
             },
             rooms: default(),
         };
-        level.metadata.extra.insert(
-            Identifier::const_new("mod", "id"),
-            crate::level::format::Value::F32(0.78),
-        );
-        let mut room = crate::level::room::Room {
+        level
+            .metadata
+            .extra
+            .insert(Identifier::const_new("mod", "id"), Value::F32(0.78));
+        let mut room = Room {
             name: Arc::from("test room"),
             #[rustfmt::skip]
             blocks: Arc::from([
@@ -141,9 +148,9 @@ enum LevelMetadataMessage {
 
 fn update_buttons(
     mut level_metadata_msg: MessageWriter<LevelMetadataMessage>,
-    level_list: Res<crate::level::AvailableLevels>,
-    levels: Res<Assets<crate::level::LevelMetadata>>,
-    mut previous_buttons: Local<HashMap<AssetPath<'static>, crate::level::LevelMetadata>>,
+    level_list: Res<AvailableLevels>,
+    levels: Res<Assets<LevelMetadata>>,
+    mut previous_buttons: Local<HashMap<AssetPath<'static>, LevelMetadata>>,
 ) {
     for (path, metadata) in &level_list.levels {
         let Some(metadata) = levels.get(metadata) else {
@@ -172,8 +179,8 @@ fn spawn_buttons(
     mut commands: Commands,
     mut level_metadata_msg: MessageReader<LevelMetadataMessage>,
     list_of_levels: Query<Entity, With<ListOfLevels>>,
-    level_list: Res<crate::level::AvailableLevels>,
-    levels: Res<Assets<crate::level::LevelMetadata>>,
+    level_list: Res<AvailableLevels>,
+    levels: Res<Assets<LevelMetadata>>,
     fonts: Res<TextFonts>,
 ) {
     let Some(spawn_on_entity) = list_of_levels.iter().next() else {
@@ -256,8 +263,8 @@ fn play(mut msgs: MessageWriter<LoadLevelMessage>, keyboard: Res<ButtonInput<Key
 fn load_level(
     mut msgs: MessageReader<LoadLevelMessage>,
     mut next_state: ResMut<NextState<GameState>>,
-    level_list: Res<crate::level::AvailableLevels>,
-    levels: Res<Assets<crate::level::LevelMetadata>>,
+    level_list: Res<AvailableLevels>,
+    levels: Res<Assets<LevelMetadata>>,
     asset_server: Res<AssetServer>,
 ) {
     for msg in msgs.read() {

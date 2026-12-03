@@ -78,7 +78,7 @@ impl Grid {
     /// Allows for out-of-bounds positions
     pub fn pos_to_tile_pos_oob(&self, position: Position) -> IVec2 {
         let pos_relative_to_bottom_left = position - vec2(self.left(), self.bottom());
-        (pos_relative_to_bottom_left / 8.).to_point_i32()
+        (pos_relative_to_bottom_left / TILE_SIZE_F).to_point_i32()
     }
 
     pub fn check_tile(&self, tile_pos: UVec2) -> bool {
@@ -114,7 +114,7 @@ impl AnyCollider for Grid {
         for y in 0..self.tiles.size.y {
             for x in 0..self.tiles.size.x {
                 if self.tiles.check(uvec2(x, y)) {
-                    let position = bottom_left + vec2(x as f32, y as f32) * 8.;
+                    let position = bottom_left + vec2(x as f32, y as f32) * TILE_SIZE_F;
                     gizmos.rect_2d(position, vec2(7.75, 7.75), color);
                 }
             }
@@ -122,16 +122,16 @@ impl AnyCollider for Grid {
     }
 
     fn top(&self) -> f32 {
-        self.center.y + (self.tiles.size.y * 8) as f32 / 2.
+        self.center.y + (self.tiles.size.y * TILE_SIZE) as f32 / 2.
     }
     fn bottom(&self) -> f32 {
-        self.center.y - (self.tiles.size.y * 8) as f32 / 2.
+        self.center.y - (self.tiles.size.y * TILE_SIZE) as f32 / 2.
     }
     fn left(&self) -> f32 {
-        self.center.x - (self.tiles.size.x * 8) as f32 / 2.
+        self.center.x - (self.tiles.size.x * TILE_SIZE) as f32 / 2.
     }
     fn right(&self) -> f32 {
-        self.center.x + (self.tiles.size.x * 8) as f32 / 2.
+        self.center.x + (self.tiles.size.x * TILE_SIZE) as f32 / 2.
     }
 
     fn offset(&self, offset: Vec2) -> Self {

@@ -1,6 +1,6 @@
 use bevy::ecs::schedule::ScheduleConfigs;
 
-use crate::{level::Level, prelude::*};
+use crate::{game::level::Level, prelude::*};
 
 pub struct StatePlugin;
 impl Plugin for StatePlugin {
