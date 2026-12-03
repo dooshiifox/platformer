@@ -7,7 +7,7 @@ use bevy::{
     ui_widgets::{Activate, Button, observe},
 };
 
-use crate::prelude::*;
+use crate::{level::room::RoomEntity, prelude::*};
 
 pub struct MainMenuPlugin;
 impl Plugin for MainMenuPlugin {
@@ -46,7 +46,7 @@ pub fn spawn_menu(mut commands: Commands, fonts: Res<TextFonts>) {
             Identifier::const_new("mod", "id"),
             crate::level::format::Value::F32(0.78),
         );
-        level.rooms.push(crate::level::room::Room {
+        let mut room = crate::level::room::Room {
             name: Arc::from("test room"),
             #[rustfmt::skip]
             blocks: Arc::from([
@@ -75,7 +75,16 @@ pub fn spawn_menu(mut commands: Commands, fonts: Res<TextFonts>) {
             size: uvec2(40, 20),
             entities: default(),
             extra: default(),
-        });
+        };
+        room.entities.insert(
+            1,
+            RoomEntity {
+                ty: Identifier::const_vanilla("spikes"),
+                pos: vec2(16., -26.5),
+                attrs: default(),
+            },
+        );
+        level.rooms.insert(1, room);
 
         std::fs::File::create("assets/test.level")
             .unwrap()

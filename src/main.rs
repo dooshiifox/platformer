@@ -2,6 +2,8 @@
 #![allow(async_fn_in_trait, reason = "allowed if in your own code only")]
 #![feature(gen_blocks)]
 #![feature(ptr_cast_slice)]
+#![feature(nonpoison_rwlock)]
+#![feature(sync_nonpoison)]
 
 mod debug;
 mod helper_types;
@@ -21,6 +23,8 @@ use crate::prelude::*;
 pub const PHYSICS_HZ: f64 = 60.;
 
 fn main() {
+    level::entity::GameEntityRegistry::register_all();
+
     App::new()
         .add_plugins((
             DefaultPlugins.set(WindowPlugin {
@@ -44,12 +48,11 @@ fn main() {
             debug::DebugPlugin,
             player::PlayerPlugin,
             main_menu::MainMenuPlugin,
+            state::StatePlugin,
         ))
         .insert_resource(Time::<Fixed>::from_duration(Duration::from_secs_f64(
             1. / PHYSICS_HZ,
         )))
-        .insert_state(GameState::default())
-        .add_computed_state::<state::InLevel>()
         .add_systems(Update, on_window_close)
         .run();
 }

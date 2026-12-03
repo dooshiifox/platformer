@@ -83,9 +83,12 @@ pub async fn parse_level<'a>(
     meta: LevelMetadata,
 ) -> Result<Level, ParseLevelError> {
     // read all the rooms
-    let mut rooms = vec![];
-    while let Some(room) = parse_room(parser).await? {
-        rooms.push(room);
+    let mut rooms: HashMap<u32, Room> = default();
+    // A 0 indicates the end of the room list
+    while let Ok(room_id) = u32::read(parser).await
+        && room_id != 0
+    {
+        rooms.insert(room_id, parse_room(parser).await?);
     }
 
     Ok(Level {
@@ -95,7 +98,8 @@ pub async fn parse_level<'a>(
 }
 
 pub fn write_level(level: &Level, writer: &mut Vec<u8>) {
-    for room in &level.rooms {
+    for (room_id, room) in &level.rooms {
+        room_id.write(writer);
         write_room(room, writer);
     }
 }
@@ -133,11 +137,7 @@ fn write_room(room: &Room, writer: &mut Vec<u8>) {
     data.write(writer);
 }
 
-pub async fn parse_room<'a>(parser: &mut Parser<'a>) -> Result<Option<Room>, ParseLevelError> {
-    if !parser.has_more().await {
-        return Ok(None);
-    }
-
+pub async fn parse_room<'a>(parser: &mut Parser<'a>) -> Result<Room, ParseLevelError> {
     let mut room_data = parser
         .get::<IdMap>()
         .await
@@ -192,5 +192,5 @@ pub async fn parse_room<'a>(parser: &mut Parser<'a>) -> Result<Option<Room>, Par
         extra: room_data,
     };
 
-    Ok(Some(room))
+    Ok(room)
 }

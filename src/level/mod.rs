@@ -1,3 +1,4 @@
+pub mod editor;
 pub mod entity;
 pub mod format;
 pub mod room;
@@ -20,23 +21,36 @@ impl Plugin for LevelPlugin {
             .register_asset_loader(LevelMetadataLoader)
             .init_asset::<Level>()
             .register_asset_loader(LevelLoader)
-            .add_systems(Update, room::spawn.run_in_level());
+            .add_systems(
+                Update,
+                progress_from_loading.run_if(in_state(LevelState::Loading)),
+            )
+            .add_systems(OnLevelLoaded, room::spawn);
         let available_levels = AvailableLevels::init(app.get_asset_server());
         app.insert_resource(available_levels);
-
-        // include_bytes!() does not work when recompiling i think
-        // let mut file = File::open("./assets/level.room").unwrap();
-        // let mut buf = vec![];
-        // file.read_to_end(&mut buf).unwrap();
-        //
-        // let level = match Level::from_bytes(&buf) {
-        //     Ok(l) => l,
-        //     Err(e) => {
-        //         panic!("Failed to load level: {e}");
-        //     }
-        // };
-        // app //.add_systems(OnEnter(InLevel), room::spawn.after(crate::ui::setup_camera))
     }
+}
+
+fn progress_from_loading(
+    game_state: Res<State<GameState>>,
+    mut level_state: ResMut<NextState<LevelState>>,
+    levels: Res<Assets<Level>>,
+    mut previous_loaded: Local<Option<Handle<Level>>>,
+) {
+    let GameState::Level { handle, .. } = &**game_state else {
+        *previous_loaded = None;
+        return;
+    };
+    if previous_loaded.as_ref().is_some_and(|x| x == handle) {
+        // same level as last frame
+        return;
+    }
+    if levels.get(handle).is_none() {
+        return;
+    };
+    *previous_loaded = Some(handle.clone());
+
+    level_state.set(LevelState::Playing);
 }
 
 #[derive(PartialEq, Debug, Reflect, Asset, Clone, InspectorOptions)]
@@ -71,7 +85,7 @@ impl AssetLoader for LevelMetadataLoader {
 pub struct Level {
     pub metadata: LevelMetadata,
 
-    pub rooms: Vec<Room>,
+    pub rooms: HashMap<u32, Room>,
 }
 #[derive(Reflect, PartialEq, Eq, Debug, Hash, Clone, Copy, Default)]
 pub struct LevelLoader;

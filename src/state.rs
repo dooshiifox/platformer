@@ -2,6 +2,14 @@ use bevy::ecs::schedule::ScheduleConfigs;
 
 use crate::{level::Level, prelude::*};
 
+pub struct StatePlugin;
+impl Plugin for StatePlugin {
+    fn build(&self, app: &mut App) {
+        app.insert_state(GameState::default())
+            .add_sub_state::<LevelState>();
+    }
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default, States)]
 pub enum GameState {
     #[default]
@@ -12,20 +20,23 @@ pub enum GameState {
     },
 }
 
-pub const ON_ENTER_LEVEL: OnEnter<InLevel> = OnEnter(InLevel);
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct InLevel;
-impl ComputedStates for InLevel {
-    type SourceStates = GameState;
-
-    fn compute(sources: GameState) -> Option<Self> {
-        match sources {
-            GameState::Level { .. } => Some(InLevel),
-            _ => None,
-        }
-    }
+#[derive(SubStates, Clone, PartialEq, Eq, Hash, Debug, Default)]
+#[source(GameState = GameState::Level { .. })]
+pub enum LevelState {
+    #[default]
+    Loading,
+    Playing,
+    Respawning,
+    Editing,
 }
+
+#[allow(non_upper_case_globals, reason = "makes it look more like a systemset")]
+pub const OnLevelLoaded: OnTransition<LevelState> = OnTransition {
+    exited: LevelState::Loading,
+    entered: LevelState::Playing,
+};
+// #[allow(non_upper_case_globals)]
+// pub const OnLevelLoading: OnEnter<LevelState> = OnEnter(LevelState::Loading);
 
 pub trait RunInState<
     T: bevy::ecs::schedule::Schedulable<
@@ -36,11 +47,20 @@ pub trait RunInState<
 >: IntoScheduleConfigs<T, Marker> + Sized
 {
     fn run_in_level(self) -> ScheduleConfigs<T> {
-        self.run_if(in_state(InLevel))
+        self.run_if(|current_state: Option<Res<State<LevelState>>>| {
+            matches!(
+                current_state.as_ref().map(|x| x.get()),
+                Some(LevelState::Playing) | Some(LevelState::Respawning)
+            )
+        })
     }
 
     fn run_in_menu(self) -> ScheduleConfigs<T> {
         self.run_if(in_state(GameState::MainMenu))
+    }
+
+    fn run_in_editor(self) -> ScheduleConfigs<T> {
+        self.run_if(in_state(LevelState::Editing))
     }
 }
 

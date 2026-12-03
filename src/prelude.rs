@@ -9,7 +9,7 @@ pub use crate::{
     },
     player::Player,
     resource,
-    state::{GameState, ON_ENTER_LEVEL, RunInState},
+    state::{GameState, LevelState, OnLevelLoaded, RunInState},
     ui::text::TextFonts,
 };
 pub use bevy::{

@@ -5,11 +5,12 @@ use crate::prelude::*;
 pub struct PlayerPlugin;
 impl Plugin for PlayerPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(ON_ENTER_LEVEL, Player::spawn)
+        app.insert_resource(RespawnTimer::default())
+            .add_systems(OnLevelLoaded, Player::spawn)
             .add_systems(
                 Update,
                 (
-                    Player::respawn_player.run_if(input_just_pressed(KeyCode::KeyR)),
+                    Player::respawn_player_on_keypress.run_if(input_just_pressed(KeyCode::KeyR)),
                     PlayerInput::update_input,
                 )
                     .chain()
@@ -18,7 +19,7 @@ impl Plugin for PlayerPlugin {
             .add_systems(
                 FixedUpdate,
                 (
-                    PlayerInput::tick,
+                    (PlayerInput::tick, RespawnTimer::tick),
                     Player::update_grounded,
                     PlayerInput::update_coyote,
                     Player::move_player,
@@ -50,6 +51,7 @@ const BUFFERED_JUMP_DURATION: Duration = Duration::from_millis(150);
 const COYOTE_DURATION: Duration = Duration::from_millis(100);
 const GRAVITY: f32 = -900.;
 const TERMINAL_VELOCITY: f32 = -160.;
+const RESPAWN_DURATION: Duration = Duration::from_millis(400);
 
 component!(
     /// The current player.
@@ -60,6 +62,23 @@ component!(
     /// Present if the player is grounded
     pub struct Grounded;
 );
+
+resource!(
+    /// How long until the player respawns
+    pub struct RespawnTimer(pub Timer);
+);
+impl Default for RespawnTimer {
+    fn default() -> Self {
+        let mut timer = Timer::new(RESPAWN_DURATION, TimerMode::Once);
+        timer.finish();
+        Self(timer)
+    }
+}
+impl RespawnTimer {
+    fn tick(mut this: ResMut<RespawnTimer>, time: Res<Time<Fixed>>) {
+        this.tick(time.delta());
+    }
+}
 
 #[derive(Component, Reflect, Clone)]
 pub struct PlayerInput {
@@ -158,14 +177,17 @@ impl Player {
             Transform::from_xyz(0., 5., 1.)
             Mesh2d({ meshes.add(bevy::prelude::Rectangle::new(8., 12.)) })
             MeshMaterial2d::<ColorMaterial>({ materials.add(Color::srgb(0., 1., 0.)) })
+            on(Self::respawn_player)
         };
         commands.spawn_scene(scene);
     }
 
-    pub fn respawn_player(mut players: Query<(&mut LinearVelocity, &mut Position), With<Player>>) {
-        for (mut velocity, mut transform) in &mut players {
-            velocity.0 = Vec2::ZERO;
-            *transform = Position::new(vec2(0., 5.));
+    pub fn respawn_player_on_keypress(
+        mut commands: Commands,
+        players: Query<Entity, With<Player>>,
+    ) {
+        for player in players {
+            commands.trigger(KillPlayer(player));
         }
     }
 
@@ -285,27 +307,34 @@ impl Player {
         the_killers: Query<&PlayerCollisionEvent, With<KillCollision>>,
     ) {
         for event in the_killers {
-            commands.entity(event.entity).insert(DeadPlayer);
+            commands.trigger(KillPlayer(event.entity));
         }
+    }
+
+    fn respawn_player(
+        event: On<KillPlayer>,
+        mut commands: Commands,
+        mut level_state: ResMut<NextState<LevelState>>,
+        mut respawn_timer: ResMut<RespawnTimer>,
+    ) {
+        level_state.set(LevelState::Respawning);
+        commands.entity(event.0).despawn();
+        respawn_timer.0.reset();
     }
 
     fn respawn_killed_players(
         mut commands: Commands,
-        mut players: Query<
-            (Entity, &mut PlayerInput, &mut LinearVelocity, &mut Position),
-            With<DeadPlayer>,
-        >,
+        level_state: Res<State<LevelState>>,
+        mut set_level_state: ResMut<NextState<LevelState>>,
+        respawn_timer: Res<RespawnTimer>,
     ) {
-        for (entity, mut input, mut velocity, mut transform) in &mut players {
-            velocity.0 = Vec2::ZERO;
-            *transform = Position::new(vec2(0., 5.));
-            *input = PlayerInput::default();
-            commands.entity(entity).remove::<DeadPlayer>();
+        if level_state.get() == &LevelState::Respawning && respawn_timer.is_finished() {
+            let system = commands.register_system(Self::spawn);
+            commands.run_system(system);
+            set_level_state.set(LevelState::Playing);
         }
     }
 }
 
-component!(
-    /// marks a player as dead and will respawn them.
-    struct DeadPlayer;
-);
+#[derive(EntityEvent)]
+struct KillPlayer(pub Entity);

@@ -11,7 +11,7 @@ pub struct UiPlugin;
 impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
         let text_fonts = TextFonts::init(app.get_asset_server());
-        app.add_systems(ON_ENTER_LEVEL, setup_camera)
+        app.add_systems(OnLevelLoaded, setup_camera)
             .add_systems(
                 PostUpdate,
                 (update_camera_and_ui, update_camera_zoom)
