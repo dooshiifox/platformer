@@ -9,7 +9,7 @@ pub struct WillCollide<'w, 's, Filter: 'static + QueryFilter> {
         's,
         (
             Entity,
-            &'static Position,
+            &'static GlobalPosition,
             &'static Collider,
             Option<&'static SolidCollision>,
             Option<&'static DetectionCollision>,
@@ -18,14 +18,16 @@ pub struct WillCollide<'w, 's, Filter: 'static + QueryFilter> {
     >,
 }
 impl<'w, 's, Filter: 'static + QueryFilter> WillCollide<'w, 's, Filter> {
-    pub fn move_distance(
+    pub fn move_distance<T>(
         &self,
         distance: Vec2,
-        pos: &mut Position,
+        pos: &mut T,
         collider: &Collider,
         mut on_hit: impl FnMut(CollisionInfo),
-    ) {
-        let mut checker = self.get_collision_checker(distance, *pos, collider);
+    ) where
+        T: Pos + Clone + std::ops::Add<Vec2, Output = T>,
+    {
+        let mut checker = self.get_collision_checker(distance, pos.clone(), collider);
 
         for potential_collision in checker.iter_collision_x(distance.x, pos) {
             on_hit(CollisionInfo {
@@ -54,13 +56,16 @@ impl<'w, 's, Filter: 'static + QueryFilter> WillCollide<'w, 's, Filter> {
         }
     }
 
-    pub fn get_collision_checker<'a>(
+    pub fn get_collision_checker<'a, T>(
         &self,
         max_distance: Vec2,
-        pos: Position,
+        pos: T,
         collider: &'a Collider,
-    ) -> CollisionChecker<'a> {
-        let start_collider = collider.offset_position(pos);
+    ) -> CollisionChecker<'a>
+    where
+        T: Pos + Clone + std::ops::Add<Vec2, Output = T>,
+    {
+        let start_collider = collider.offset_position(pos.clone());
         let end_pos = pos + max_distance;
         let end_collider = collider.offset_position(end_pos);
         let potential_collisions_aabb = start_collider.aabb().union(end_collider.aabb());
@@ -88,7 +93,10 @@ impl<'w, 's, Filter: 'static + QueryFilter> WillCollide<'w, 's, Filter> {
         }
     }
 
-    pub fn will_collide(&self, distance: Vec2, pos: Position, collider: &Collider) -> bool {
+    pub fn will_collide<T>(&self, distance: Vec2, pos: T, collider: &Collider) -> bool
+    where
+        T: Pos + Clone + std::ops::Add<Vec2, Output = T>,
+    {
         let mut pos = pos;
         let mut collided = false;
         self.move_distance(distance, &mut pos, collider, |info| {
@@ -119,10 +127,10 @@ pub struct CollisionChecker<'a> {
     potential_collisions: Vec<PotentialCollision>,
 }
 impl<'a> CollisionChecker<'a> {
-    pub fn get_collisions_at_position(
-        &self,
-        at: Position,
-    ) -> impl Iterator<Item = &PotentialCollision> {
+    pub fn get_collisions_at_position<T>(&self, at: T) -> impl Iterator<Item = &PotentialCollision>
+    where
+        T: Pos,
+    {
         gen move {
             let collider = self.collider.offset_position(at);
             let mut i = 0;
@@ -136,16 +144,19 @@ impl<'a> CollisionChecker<'a> {
         }
     }
 
-    pub fn iter_collision_x(
+    pub fn iter_collision_x<T>(
         &mut self,
         distance: f32,
-        pos: &mut Position,
-    ) -> impl Iterator<Item = &PotentialCollision> {
+        pos: &mut T,
+    ) -> impl Iterator<Item = &PotentialCollision>
+    where
+        T: Pos + Clone + std::ops::Add<Vec2, Output = T>,
+    {
         gen move {
-            let target = *pos + vec2(distance, 0.);
+            let target = pos.clone() + vec2(distance, 0.);
 
             loop {
-                let check_pos = *pos
+                let check_pos = pos.clone()
                     + vec2(
                         if distance == 0. {
                             0.
@@ -154,18 +165,18 @@ impl<'a> CollisionChecker<'a> {
                         },
                         0.,
                     );
-                for collision in self.get_collisions_at_position(check_pos) {
+                for collision in self.get_collisions_at_position(check_pos.clone()) {
                     let is_solid = collision.is_solid;
 
                     yield collision;
 
                     if is_solid {
-                        *pos = Position::new(vec2(pos.to_point().x, pos.as_raw().y));
+                        pos.as_raw_mut().x = pos.clone().to_point().x;
                         return;
                     }
                 }
 
-                if target.to_point_i32().x == pos.to_point_i32().x {
+                if target.clone().to_point_i32().x == pos.clone().to_point_i32().x {
                     *pos = target;
                     return;
                 }
@@ -174,16 +185,19 @@ impl<'a> CollisionChecker<'a> {
         }
     }
 
-    pub fn iter_collision_y(
+    pub fn iter_collision_y<T>(
         &mut self,
         distance: f32,
-        pos: &mut Position,
-    ) -> impl Iterator<Item = &PotentialCollision> {
+        pos: &mut T,
+    ) -> impl Iterator<Item = &PotentialCollision>
+    where
+        T: Pos + Clone + std::ops::Add<Vec2, Output = T>,
+    {
         gen move {
-            let target = *pos + vec2(0., distance);
+            let target = pos.clone() + vec2(0., distance);
 
             loop {
-                let check_pos = *pos
+                let check_pos = pos.clone()
                     + vec2(
                         0.,
                         if distance == 0. {
@@ -192,18 +206,18 @@ impl<'a> CollisionChecker<'a> {
                             distance.signum()
                         },
                     );
-                for collision in self.get_collisions_at_position(check_pos) {
+                for collision in self.get_collisions_at_position(check_pos.clone()) {
                     let is_solid = collision.is_solid;
 
                     yield collision;
 
                     if is_solid {
-                        *pos = Position::new(vec2(pos.as_raw().x, pos.to_point().y));
+                        pos.as_raw_mut().y = pos.clone().to_point().y;
                         return;
                     }
                 }
 
-                if target.to_point_i32().y == pos.to_point_i32().y {
+                if target.clone().to_point_i32().y == pos.clone().to_point_i32().y {
                     *pos = target;
                     return;
                 }

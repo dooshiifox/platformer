@@ -47,6 +47,15 @@ pub trait RunInState<
 >: IntoScheduleConfigs<T, Marker> + Sized
 {
     fn run_in_level(self) -> ScheduleConfigs<T> {
+        self.run_if(|current_state: Option<Res<State<GameState>>>| {
+            matches!(
+                current_state.as_ref().map(|x| x.get()),
+                Some(GameState::Level { .. })
+            )
+        })
+    }
+
+    fn run_in_level_physics(self) -> ScheduleConfigs<T> {
         self.run_if(|current_state: Option<Res<State<LevelState>>>| {
             matches!(
                 current_state.as_ref().map(|x| x.get()),

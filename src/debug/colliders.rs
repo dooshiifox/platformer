@@ -14,7 +14,7 @@ fn render_gizmos(
     mut gizmos: Gizmos,
     colliders: Query<(
         &Collider,
-        &Position,
+        &GlobalPosition,
         Option<&SolidCollision>,
         Option<&KillCollision>,
         Option<&DetectionCollision>,

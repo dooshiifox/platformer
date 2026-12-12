@@ -18,13 +18,13 @@ impl Plugin for LevelPlugin {
                 Update,
                 progress_from_loading.run_if(in_state(LevelState::Loading)),
             )
-            .add_systems(OnLevelLoaded, room::spawn);
+            .add_systems(OnLevelLoaded, spawn_level);
         let available_levels = AvailableLevels::init(app.get_asset_server());
         app.insert_resource(available_levels);
     }
 }
 
-fn progress_from_loading(
+pub fn progress_from_loading(
     game_state: Res<State<GameState>>,
     mut level_state: ResMut<NextState<LevelState>>,
     levels: Res<Assets<Level>>,
@@ -74,7 +74,7 @@ impl AssetLoader for LevelMetadataLoader {
     }
 }
 
-#[derive(PartialEq, Debug, Reflect, Asset)]
+#[derive(PartialEq, Debug, Reflect, Asset, Clone)]
 pub struct Level {
     pub metadata: LevelMetadata,
 
@@ -130,5 +130,68 @@ impl AvailableLevels {
                 metadata.get(handle).map(|meta| (path.clone(), handle.clone(), meta))
             })
             .find(|(_, _, meta)| &meta.id == id)
+    }
+}
+
+component!(
+    /// The root of the entire level
+    pub struct LevelParent(pub Handle<Level>);
+);
+component!(
+    /// The root of a whole room.
+    pub struct RoomParent(pub u32);
+);
+
+pub fn spawn_level(world: &mut World) {
+    let state = world.resource::<State<GameState>>().get();
+    let levels = world.resource::<Assets<Level>>();
+    let GameState::Level { handle, .. } = state else {
+        return;
+    };
+    let Some(level): Option<&Level> = levels.get(handle) else {
+        return;
+    };
+
+    let handle = handle.clone();
+    let state = state.clone();
+    let level = level.clone();
+
+    let level_parent = world
+        .spawn((
+            Name::new(level.metadata.id.to_string()),
+            Transform::default(),
+            InheritedVisibility::default(),
+            LevelParent(handle),
+            DespawnOnExit(state.clone()),
+        ))
+        .id();
+
+    for (room_id, room) in &level.rooms {
+        let room_parent = world
+            .spawn((
+                Name::new(room.name.to_string()),
+                RoomParent(*room_id),
+                ChildOf(level_parent),
+                Position::new(room.bottom_left.as_vec2() * TILE_SIZE_F),
+                SolidCollision,
+            ))
+            .id();
+        let mut tiles = crate::physics::grid::Tiles::new(room.size);
+        for y in 0..room.size.y {
+            for x in 0..room.size.x {
+                let pos = uvec2(x, y);
+                let block = room[pos];
+                if block != 0 {
+                    tiles.set(pos, true);
+                }
+                room.spawn_block(world, room_parent, pos);
+            }
+        }
+
+        world.entity_mut(room_parent).insert(Collider::grid(
+            room.size.as_vec2() / 2. * TILE_SIZE_F,
+            tiles,
+        ));
+        crate::game::entity::spawn_entities(world, room_parent, &room.entities);
     }
 }

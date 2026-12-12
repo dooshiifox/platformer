@@ -15,14 +15,51 @@ pub mod spikes;
 pub trait GameEntity: 'static {
     // entity id is a component on the entity
     fn id() -> Identifier;
-    fn spawn(world: &mut World, pos: Vec2, map: &IdMap) -> impl Bundle;
+    fn spawn(world: &mut World, room_parent: Entity, game_entity_id: u64, pos: Vec2, attrs: &IdMap);
     fn encode() -> IdMap;
+}
+
+#[macro_export]
+macro_rules! game_entity {
+    ($ty:ty as $id:literal, bundle: $bundle:expr) => {
+        impl super::GameEntity for $ty {
+            fn id() -> Identifier {
+                Identifier::const_vanilla($id)
+            }
+
+            fn spawn(
+                world: &mut World,
+                room_parent: Entity,
+                game_entity_id: u64,
+                pos: Vec2,
+                attrs: &IdMap,
+            ) {
+                let id: bevy::ecs::system::SystemId<InRef<'_, IdMap>, _> =
+                    world.register_system($bundle);
+                let bundle = world.run_system_with(id, attrs).unwrap();
+
+                world.spawn((
+                    super::GameEntityComponent {
+                        id: game_entity_id,
+                        ty: std::any::TypeId::of::<Self>(),
+                    },
+                    Position::new(pos),
+                    ChildOf(room_parent),
+                    bundle,
+                ));
+            }
+
+            fn encode() -> IdMap {
+                todo!()
+            }
+        }
+    };
 }
 
 struct GameEntityFn {
     name: &'static str,
     id: Identifier,
-    spawn: Box<dyn Send + Sync + Fn(&mut World, u64, u32, Vec2, &IdMap)>,
+    spawn: fn(&mut World, Entity, u64, Vec2, &IdMap),
     encode: fn() -> IdMap,
 }
 
@@ -64,18 +101,7 @@ impl GameEntityRegistry {
             GameEntityFn {
                 name: type_name::<T>(),
                 id,
-                spawn: Box::new(|world, entity_id, room_id, pos, attrs| {
-                    let bundle = T::spawn(world, pos, attrs);
-                    world.spawn((
-                        GameEntityComponent {
-                            id: entity_id,
-                            ty: TypeId::of::<T>(),
-                            room: room_id,
-                        },
-                        Position::new(pos),
-                        bundle,
-                    ));
-                }),
+                spawn: T::spawn,
                 encode: T::encode,
             },
         );
@@ -83,13 +109,12 @@ impl GameEntityRegistry {
 }
 
 #[derive(Component)]
-struct GameEntityComponent {
+pub struct GameEntityComponent {
     id: u64,
     ty: TypeId,
-    room: u32,
 }
 
-pub fn spawn_entities(world: &mut World, room_id: u32, entities: &HashMap<u64, RoomEntity>) {
+pub fn spawn_entities(world: &mut World, room_parent: Entity, entities: &HashMap<u64, RoomEntity>) {
     // Spawn all entities
     for (entity_id, entity_data) in entities {
         let lock = GAME_ENTITY_REGISTRY.read();
@@ -100,8 +125,8 @@ pub fn spawn_entities(world: &mut World, room_id: u32, entities: &HashMap<u64, R
 
         (fns.spawn)(
             world,
+            room_parent,
             *entity_id,
-            room_id,
             entity_data.pos,
             &entity_data.attrs,
         )

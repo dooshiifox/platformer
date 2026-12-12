@@ -6,32 +6,41 @@ pub struct PlayerPlugin;
 impl Plugin for PlayerPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(RespawnTimer::default())
-            .add_systems(OnLevelLoaded, Player::spawn)
+            .add_systems(
+                OnLevelLoaded,
+                Player::spawn.after(super::level::spawn_level),
+            )
             .add_systems(
                 Update,
                 (
-                    Player::respawn_player_on_keypress.run_if(input_just_pressed(KeyCode::KeyR)),
+                    Player::respawn_player_on_keypress
+                        .run_if(input_just_pressed(KeyCode::KeyR))
+                        .run_in_level_physics(),
                     PlayerInput::update_input,
                 )
-                    .chain()
-                    .run_in_level(),
+                    .run_in_level_physics(),
             )
             .add_systems(
                 FixedUpdate,
                 (
-                    (PlayerInput::tick, RespawnTimer::tick),
+                    PlayerInput::tick.before(PlayerInput::update_coyote),
+                    RespawnTimer::tick.before(Player::respawn_killed_players),
                     Player::update_grounded,
-                    PlayerInput::update_coyote,
+                    PlayerInput::update_coyote
+                        .after(Player::update_grounded)
+                        .before(Player::move_player),
                     Player::move_player,
-                    Player::apply_gravity,
-                    PlayerInput::update_jump_height,
-                    Player::remove_contact_events,
+                    Player::apply_gravity.after(Player::move_player),
+                    PlayerInput::update_jump_height
+                        .after(Player::apply_gravity)
+                        .after(Player::move_player)
+                        .before(Player::collide),
+                    Player::remove_contact_events.before(Player::collide),
                     Player::collide,
-                    Player::kill_player,
-                    Player::respawn_killed_players,
+                    Player::kill_player.after(Player::collide),
+                    Player::respawn_killed_players.after(Player::kill_player),
                 )
-                    .chain()
-                    .run_in_level(),
+                    .run_in_level_physics(),
             );
     }
 }
@@ -142,7 +151,12 @@ impl PlayerInput {
     }
 
     pub fn update_jump_height(
-        mut players: Query<(&mut LinearVelocity, &mut PlayerInput, &Position, &Collider)>,
+        mut players: Query<(
+            &mut LinearVelocity,
+            &mut PlayerInput,
+            &GlobalPosition,
+            &Collider,
+        )>,
         collide_checker: WillCollide<With<SolidCollision>>,
         keyboard: Res<ButtonInput<KeyCode>>,
     ) {
@@ -194,7 +208,7 @@ impl Player {
     /// Updates the [`Grounded`] status
     fn update_grounded(
         mut commands: Commands,
-        query: Query<(Entity, &Position, &Collider), With<Player>>,
+        query: Query<(Entity, &GlobalPosition, &Collider), With<Player>>,
         collide_checker: WillCollide<(Without<Player>, With<SolidCollision>)>,
     ) {
         for (entity, pos, collider) in query {
@@ -283,10 +297,10 @@ impl Player {
         mut players: Query<(Entity, &mut Position, &mut LinearVelocity, &Collider), With<Player>>,
         collide_checker: WillCollide<Without<Player>>,
     ) {
-        for (player, mut player_pos, mut lin_vel, collider) in &mut players {
+        for (player, player_pos, mut lin_vel, collider) in &mut players {
             let distance = lin_vel.0 * time.delta_secs();
 
-            collide_checker.move_distance(distance, &mut player_pos, collider, |info| {
+            collide_checker.move_distance(distance, player_pos.into_inner(), collider, |info| {
                 if info.is_solid {
                     match info.direction {
                         CollisionDirection::Above | CollisionDirection::Below => lin_vel.y = 0.,

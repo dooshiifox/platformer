@@ -23,7 +23,7 @@
         pkgs = nixpkgs.legacyPackages.${system};
         rust-toolchain = fenix.packages.${system}.fromToolchainFile {
           file = ./rust-toolchain.toml;
-          sha256 = "sha256-ZBbs8/vrgUCyEPZ+2MU1MQEIDLVI05q8t1JRuFFQytw=";
+          sha256 = "sha256-w5GoX6JkuL7hsFKduNFoMOnAYOcvhIUxhMabx1s0l8Y=";
         };
       in
       {

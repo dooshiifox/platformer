@@ -14,7 +14,7 @@ where
     fn render(&self, gizmos: &mut Gizmos, color: Color);
 
     fn offset(&self, offset: Vec2) -> Self;
-    fn offset_position(&self, position: Position) -> Self {
+    fn offset_position(&self, position: impl Pos) -> Self {
         self.offset(position.to_point())
     }
 

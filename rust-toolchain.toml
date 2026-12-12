@@ -1,3 +1,5 @@
 [toolchain]
-channel = "nightly-2026-10-20"
+# Updating this required adding to git, deleting flake.lock, deleting .direnv,
+# and cleaning cache. could be that only some of these are required.
+channel = "nightly-2026-12-10"
 components = ["rust-analyzer", "rust-src", "rustc-codegen-cranelift"]

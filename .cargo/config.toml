@@ -6,6 +6,7 @@ rustflags = [
 	"link-arg=-fuse-ld=/usr/bin/env mold",
 	# (Nightly) Make the current crate share its generic instantiations
 	"-Zshare-generics=y",
+	"-Znext-solver=globally",
 ]
 
 [unstable]
