@@ -80,6 +80,15 @@ pub struct Level {
 
     pub rooms: HashMap<u32, room::Room>,
 }
+impl Level {
+    pub fn room_at(&self, pos: Position) -> Option<(u32, &room::Room)> {
+        self.rooms
+            .iter()
+            .find(|(_id, room)| room.contains_position(pos))
+            .map(|(id, room)| (*id, room))
+    }
+}
+
 #[derive(Reflect, PartialEq, Eq, Debug, Hash, Clone, Copy, Default)]
 pub struct LevelLoader;
 impl AssetLoader for LevelLoader {
@@ -167,31 +176,6 @@ pub fn spawn_level(world: &mut World) {
         .id();
 
     for (room_id, room) in &level.rooms {
-        let room_parent = world
-            .spawn((
-                Name::new(room.name.to_string()),
-                RoomParent(*room_id),
-                ChildOf(level_parent),
-                Position::new(room.bottom_left.as_vec2() * TILE_SIZE_F),
-                SolidCollision,
-            ))
-            .id();
-        let mut tiles = crate::physics::grid::Tiles::new(room.size);
-        for y in 0..room.size.y {
-            for x in 0..room.size.x {
-                let pos = uvec2(x, y);
-                let block = room[pos];
-                if block != 0 {
-                    tiles.set(pos, true);
-                }
-                room.spawn_block(world, room_parent, pos);
-            }
-        }
-
-        world.entity_mut(room_parent).insert(Collider::grid(
-            room.size.as_vec2() / 2. * TILE_SIZE_F,
-            tiles,
-        ));
-        crate::game::entity::spawn_entities(world, room_parent, &room.entities);
+        room.spawn(*room_id, level_parent, world);
     }
 }

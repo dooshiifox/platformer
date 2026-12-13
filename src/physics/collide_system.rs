@@ -171,12 +171,12 @@ impl<'a> CollisionChecker<'a> {
                     yield collision;
 
                     if is_solid {
-                        pos.as_raw_mut().x = pos.clone().to_point().x;
+                        pos.as_raw_mut().x = pos.clone().to_pixel().x;
                         return;
                     }
                 }
 
-                if target.clone().to_point_i32().x == pos.clone().to_point_i32().x {
+                if target.clone().to_pixel_i32().x == pos.clone().to_pixel_i32().x {
                     *pos = target;
                     return;
                 }
@@ -212,12 +212,12 @@ impl<'a> CollisionChecker<'a> {
                     yield collision;
 
                     if is_solid {
-                        pos.as_raw_mut().y = pos.clone().to_point().y;
+                        pos.as_raw_mut().y = pos.clone().to_pixel().y;
                         return;
                     }
                 }
 
-                if target.clone().to_point_i32().y == pos.clone().to_point_i32().y {
+                if target.clone().to_pixel_i32().y == pos.clone().to_pixel_i32().y {
                     *pos = target;
                     return;
                 }

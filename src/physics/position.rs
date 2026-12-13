@@ -25,13 +25,27 @@ component!(
 );
 
 pub trait Pos: Sized {
+    fn new(vec2: Vec2) -> Self;
     fn as_raw(&self) -> Vec2;
     fn as_raw_mut(&mut self) -> &mut Vec2;
-    fn to_point(&self) -> Vec2 {
+    fn to_pixel(&self) -> Vec2 {
         self.as_raw().round()
     }
-    fn to_point_i32(&self) -> IVec2 {
-        self.to_point().as_ivec2()
+    fn to_pixel_i32(&self) -> IVec2 {
+        self.to_pixel().as_ivec2()
+    }
+
+    fn to_tile_aligned(self) -> IVec2 {
+        self.to_tile_coords().0 * TILE_SIZE_I
+    }
+    fn tile_aligned(self) -> Self {
+        Self::new((self.as_raw() / TILE_SIZE_F).round() * TILE_SIZE_F)
+    }
+    fn from_tile_coords(tile: TileCoords) -> Self {
+        Self::new((tile.0 * TILE_SIZE_I).as_vec2())
+    }
+    fn to_tile_coords(self) -> TileCoords {
+        TileCoords((self.as_raw() / TILE_SIZE_F).round().as_ivec2())
     }
 }
 
@@ -87,7 +101,7 @@ impl GlobalPosition {
         entities
             .par_iter_mut()
             .for_each(|(position, offset, mut transform)| {
-                transform.translation = (position.to_point()
+                transform.translation = (position.to_pixel()
                     + offset.map(|x| x.0).unwrap_or_default())
                 .extend(transform.translation.z);
                 // transform.translation = position.as_raw().extend(0.)
@@ -95,21 +109,44 @@ impl GlobalPosition {
     }
 }
 
-/// The physics object's actual position in the world.
+/// An object's position in the world, in pixels.
 ///
-/// Note that this is relative to its parents.
+/// Note that this is relative to its parents. See [`GlobalPosition`] for a
+/// version relative to the root.
 #[derive(Default, PartialEq, Clone, Copy, Component, Reflect, Debug)]
 #[require(GlobalPosition)]
 pub struct Position(Vec2);
-impl Position {
-    pub fn new(pos: Vec2) -> Self {
-        Self(pos)
+
+/// A position or size of something in tiles. Tiles are 8 times larger than
+/// a pixel, thus this should be scaled by 8 to get a [`Position`].
+#[derive(Default, PartialEq, Eq, Clone, Copy, Reflect, Debug, Hash, Deref, DerefMut)]
+pub struct TileCoords(pub IVec2);
+impl TileCoords {
+    pub fn to_pixel_position(self) -> Position {
+        Position::from_tile_coords(self)
+    }
+}
+impl Sub for TileCoords {
+    type Output = Self;
+
+    fn sub(self, rhs: Self) -> Self::Output {
+        Self(self.0 - rhs.0)
+    }
+}
+impl Add<TileCoords> for Position {
+    type Output = Position;
+
+    fn add(self, rhs: TileCoords) -> Self::Output {
+        self + rhs.to_pixel_position()
     }
 }
 
 macro_rules! pos {
-    ($ty:ty, $new:expr) => {
+    ($ty:ty) => {
         impl Pos for $ty {
+            fn new(vec2: Vec2) -> Self {
+                Self(vec2)
+            }
             fn as_raw(&self) -> Vec2 {
                 self.0
             }
@@ -119,37 +156,50 @@ macro_rules! pos {
         }
 
         impl Add<Vec2> for $ty {
-            type Output = $ty;
+            type Output = Self;
 
             fn add(self, rhs: Vec2) -> Self::Output {
-                $new(self.0 + rhs)
+                Self(self.0 + rhs)
+            }
+        }
+        impl Add for $ty {
+            type Output = Self;
+
+            fn add(self, rhs: Self) -> Self::Output {
+                Self(self.0 + rhs.0)
             }
         }
         impl Sub<Vec2> for $ty {
-            type Output = $ty;
+            type Output = Self;
 
             fn sub(self, rhs: Vec2) -> Self::Output {
-                $new(self.0 - rhs)
+                Self(self.0 - rhs)
             }
         }
-        impl Sub<$ty> for $ty {
-            type Output = $ty;
+        impl Sub for $ty {
+            type Output = Self;
 
-            fn sub(self, rhs: $ty) -> Self::Output {
-                $new(self.0 - rhs.0)
+            fn sub(self, rhs: Self) -> Self::Output {
+                Self(self.0 - rhs.0)
             }
         }
         impl Div<f32> for $ty {
-            type Output = $ty;
+            type Output = Self;
 
             fn div(self, rhs: f32) -> Self::Output {
-                $new(self.0 / rhs)
+                Self(self.0 / rhs)
+            }
+        }
+
+        impl From<Vec2> for $ty {
+            fn from(vec2: Vec2) -> Self {
+                Self(vec2)
             }
         }
     };
 }
-pos!(Position, Position);
-pos!(GlobalPosition, GlobalPosition);
+pos!(Position);
+pos!(GlobalPosition);
 
 component!(
     /// The velocity of some collision.

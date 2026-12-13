@@ -2,11 +2,14 @@ use crate::prelude::*;
 
 #[derive(Clone, Debug, PartialEq, Reflect, InspectorOptions)]
 pub struct Tiles {
-    size: UVec2,
+    size: TileCoords,
     tiles: Vec<u8>,
 }
 impl Tiles {
-    pub fn new(size: UVec2) -> Self {
+    pub fn new(size: TileCoords) -> Self {
+        assert!(size.x > 0);
+        assert!(size.y > 0);
+
         let total_tiles = size.x as usize * size.y as usize;
         let total_bytes = total_tiles.div_ceil(8);
         Self {
@@ -15,7 +18,7 @@ impl Tiles {
         }
     }
 
-    pub fn pos_to_index_and_mask(&self, pos: UVec2) -> (usize, u8) {
+    pub fn pos_to_index_and_mask(&self, pos: TileCoords) -> (usize, u8) {
         let bit_position = pos.y * self.size.x + pos.x;
         let index = (bit_position as usize) >> 3;
         let bit = bit_position as u8 & 0b111;
@@ -23,7 +26,8 @@ impl Tiles {
         (index, mask)
     }
 
-    pub fn check(&self, pos: UVec2) -> bool {
+    /// Checks the tile at `pos`. `(0, 0)` is the bottom-left.
+    pub fn check(&self, pos: TileCoords) -> bool {
         if pos.x >= self.size.x || pos.y >= self.size.y {
             return false;
         }
@@ -32,7 +36,8 @@ impl Tiles {
         self.tiles[index] & mask != 0
     }
 
-    pub fn set(&mut self, pos: UVec2, collision: bool) {
+    /// Checks the collision at `pos`. `(0, 0)` is the bottom-left.
+    pub fn set(&mut self, pos: TileCoords, collision: bool) {
         if pos.x >= self.size.x || pos.y >= self.size.y {
             return;
         }
@@ -49,39 +54,39 @@ impl Tiles {
 /// A grid of collidable tiles
 #[derive(Clone, Debug, PartialEq, Reflect)]
 pub struct Grid {
-    center: Vec2,
+    bottom_left: Position,
     /// From bottom left to top right, each bit marks whether that cell is
     /// collidable or not
     tiles: Arc<Tiles>,
 }
 impl Grid {
-    pub fn new(center: Vec2, tiles: Tiles) -> Self {
+    pub fn new(bottom_left: Position, tiles: Tiles) -> Self {
         Self {
-            center,
+            bottom_left,
             tiles: Arc::new(tiles),
         }
     }
 
-    pub fn pos_to_tile_pos(&self, position: Position) -> Option<UVec2> {
+    pub fn pos_to_tile_pos(&self, position: Position) -> Option<TileCoords> {
         let point = self.pos_to_tile_pos_oob(position);
         if point.x < 0
             || point.y < 0
-            || point.x >= self.tiles.size.x as i32
-            || point.y >= self.tiles.size.y as i32
+            || point.x >= self.tiles.size.x
+            || point.y >= self.tiles.size.y
         {
             None
         } else {
-            Some(uvec2(point.x as u32, point.y as u32))
+            Some(point)
         }
     }
 
     /// Allows for out-of-bounds positions
-    pub fn pos_to_tile_pos_oob(&self, position: Position) -> IVec2 {
-        let pos_relative_to_bottom_left = position - vec2(self.left(), self.bottom());
-        (pos_relative_to_bottom_left / TILE_SIZE_F).to_point_i32()
+    pub fn pos_to_tile_pos_oob(&self, position: Position) -> TileCoords {
+        (position - self.bottom_left).to_tile_coords()
     }
 
-    pub fn check_tile(&self, tile_pos: UVec2) -> bool {
+    /// Checks the tile at `tile_pos`. `(0, 0)` is the bottom-left.
+    pub fn check_tile(&self, tile_pos: TileCoords) -> bool {
         self.tiles.check(tile_pos)
     }
 
@@ -106,37 +111,44 @@ impl Grid {
     //     };
     //     self.set_tile_pos(tile_pos, collision)
     // }
+
+    pub fn top_right(&self) -> Position {
+        self.bottom_left + self.tiles.size
+    }
 }
 
 impl AnyCollider for Grid {
     fn render(&self, gizmos: &mut Gizmos, color: Color) {
-        let bottom_left = vec2(self.left(), self.bottom());
         for y in 0..self.tiles.size.y {
             for x in 0..self.tiles.size.x {
-                if self.tiles.check(uvec2(x, y)) {
-                    let position = bottom_left + vec2(x as f32, y as f32) * TILE_SIZE_F;
-                    gizmos.rect_2d(position, vec2(7.75, 7.75), color);
+                let coords = TileCoords(ivec2(x, y));
+                if self.tiles.check(coords) {
+                    gizmos.rect_2d(
+                        (self.bottom_left + coords).as_raw(),
+                        vec2(7.75, 7.75),
+                        color,
+                    );
                 }
             }
         }
     }
 
     fn top(&self) -> f32 {
-        self.center.y + (self.tiles.size.y * TILE_SIZE) as f32 / 2.
+        self.top_right().as_raw().y
     }
     fn bottom(&self) -> f32 {
-        self.center.y - (self.tiles.size.y * TILE_SIZE) as f32 / 2.
+        self.bottom_left.as_raw().y
     }
     fn left(&self) -> f32 {
-        self.center.x - (self.tiles.size.x * TILE_SIZE) as f32 / 2.
+        self.bottom_left.as_raw().x
     }
     fn right(&self) -> f32 {
-        self.center.x + (self.tiles.size.x * TILE_SIZE) as f32 / 2.
+        self.top_right().as_raw().x
     }
 
     fn offset(&self, offset: Vec2) -> Self {
         Self {
-            center: offset + self.center,
+            bottom_left: self.bottom_left + offset,
             tiles: Arc::clone(&self.tiles),
         }
     }
@@ -159,12 +171,13 @@ impl AnyCollider for Grid {
             height += start_y;
             start_y = 0;
         }
-        width = width.min(self.tiles.size.x as i32 - start_x);
-        height = height.min(self.tiles.size.y as i32 - start_y);
+        width = width.min(self.tiles.size.x - start_x);
+        height = height.min(self.tiles.size.y - start_y);
 
         for y in start_y..(start_y + height) {
             for x in start_x..(start_x + width) {
-                if self.check_tile(uvec2(x as u32, y as u32)) {
+                let tile_pos = TileCoords(ivec2(x, y));
+                if self.check_tile(tile_pos) {
                     return true;
                 }
             }

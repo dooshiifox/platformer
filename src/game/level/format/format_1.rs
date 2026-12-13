@@ -113,8 +113,8 @@ fn write_room(room: &Room, writer: &mut Vec<u8>) {
             &room.blocks,
         ))),
     );
-    data.insert(ROOM_POSITION_ID, Value::IVec2(room.bottom_left));
-    data.insert(ROOM_SIZE_ID, Value::UVec2(room.size));
+    data.insert(ROOM_POSITION_ID, Value::IVec2(room.bottom_left.0));
+    data.insert(ROOM_SIZE_ID, Value::UVec2(room.size.0.as_uvec2()));
 
     data.insert(
         ROOM_ENTITIES_ID,
@@ -186,8 +186,8 @@ pub async fn parse_room<'a>(parser: &mut Parser<'a>) -> Result<Room, ParseLevelE
     let room = Room {
         name,
         blocks,
-        bottom_left: pos,
-        size,
+        bottom_left: TileCoords(pos),
+        size: TileCoords(size.as_ivec2()),
         entities,
         extra: room_data,
     };

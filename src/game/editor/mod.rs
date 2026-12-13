@@ -1,19 +1,28 @@
-use crate::prelude::*;
+pub mod picking;
+
+use crate::{game::level::LevelParent, prelude::*};
 
 pub struct EditorPlugin;
 impl Plugin for EditorPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(
-            Update,
-            (
-                toggle_editor
-                    .run_in_level()
-                    .after(super::level::progress_from_loading),
-                show_grid.run_in_editor(),
-                place_block.run_in_editor(),
+        app.add_message::<PlaceBlockMessage>()
+            .add_systems(
+                Update,
+                (
+                    toggle_editor
+                        .run_in_level()
+                        .after(super::level::progress_from_loading),
+                    show_grid.run_in_editor().after(toggle_editor),
+                    place_blocks,
+                ),
             )
-                .chain(),
-        );
+            .add_systems(
+                OnEnterEditor,
+                (add_level_observers, EditorPickable::on_enter_editor),
+            )
+            .add_systems(OnExitEditor, EditorPickable::on_leave_editor)
+            // .add_systems(OnExitEditor, cleanup_ghost_blocks)
+            .add_plugins(picking::RegionPickingPlugin);
     }
 }
 
@@ -43,8 +52,168 @@ fn show_grid(mut gizmos: Gizmos, camera: Single<&GlobalTransform, With<Camera>>)
     );
 }
 
-fn place_block(mut pointer_events: MessageReader<bevy::picking::pointer::PointerInput>) {
-    for pointer_event in pointer_events.read() {
-        info!(?pointer_event);
+component!(
+    /// An entity only pickable when the level is in editing mode.
+    ///
+    /// This has the side-effect that when the editing mode is toggle on and
+    /// off, the `PointerEnter` and `PointerLeave` events get triggered.
+    /// Note that for `leave`, don't have `.run_in_editor()`.
+    #[require(Pickable, PickableRegion::Component)]
+    pub struct EditorPickable;
+);
+impl EditorPickable {
+    pub fn on_enter_editor(mut pickables: Query<&mut Pickable, With<EditorPickable>>) {
+        pickables.par_iter_mut().for_each(|mut pickable| {
+            pickable.should_block_lower = true;
+            pickable.is_hoverable = true;
+        });
+    }
+
+    pub fn on_leave_editor(mut pickables: Query<&mut Pickable, With<EditorPickable>>) {
+        pickables.par_iter_mut().for_each(|mut pickable| {
+            pickable.should_block_lower = false;
+            pickable.is_hoverable = false;
+        });
+    }
+}
+
+fn add_level_observers(
+    mut commands: Commands,
+    levels: Query<Entity, (With<LevelParent>, Without<Pickable>)>,
+) {
+    for level in levels {
+        commands
+            .entity(level)
+            .observe(level_cursor_enter.run_in_editor())
+            .observe(level_cursor_move.run_in_editor())
+            .observe(level_cursor_down.run_in_editor())
+            .observe(level_cursor_leave)
+            .observe(level_cursor_up)
+            .insert((
+                EditorPickable,
+                PickableRegion::Custom(Collider::rectangle(1000000., 1000000.)),
+            ));
+    }
+}
+
+component!(
+    /// A marker for the entity used to indicate where a block will be placed.
+    pub struct EditorGhostBlock;
+);
+
+fn level_cursor_enter(
+    event: On<PointerEnter>,
+    mut commands: Commands,
+    level: Single<Entity, With<LevelParent>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<ColorMaterial>>,
+) {
+    let mesh = meshes.add(bevy::prelude::Rectangle::new(TILE_SIZE_F, TILE_SIZE_F));
+    let material = materials.add(Color::srgba(1., 1., 1., 0.3));
+
+    commands.spawn((
+        Position::new(event.hit.position.unwrap_or_default().xy()).tile_aligned(),
+        Mesh2d(mesh),
+        MeshMaterial2d::<ColorMaterial>(material),
+        EditorGhostBlock,
+        ChildOf(level.entity()),
+    ));
+}
+
+fn level_cursor_move(
+    event: On<PointerMove>,
+    mut existing_ghosts: Query<&mut Position, With<EditorGhostBlock>>,
+) {
+    for mut pos in existing_ghosts.iter_mut() {
+        *pos = Position::new(event.hit.position.unwrap_or_default().xy()).tile_aligned();
+    }
+}
+
+fn level_cursor_leave(
+    _event: On<PointerLeave>,
+    mut commands: Commands,
+    existing_ghosts: Query<Entity, With<EditorGhostBlock>>,
+) {
+    for entity in existing_ghosts {
+        commands.entity(entity).despawn();
+    }
+}
+
+fn level_cursor_down(
+    event: On<PointerPress>,
+    levels: Res<Assets<Level>>,
+    level: Single<&LevelParent>,
+    mut state: ResMut<NextState<EditState>>,
+    mut writer: MessageWriter<PlaceBlockMessage>,
+) {
+    if event.button != PointerButton::Primary {
+        return;
+    }
+    let pos: Position = event.hit.position.unwrap().xy().into();
+
+    let Some(level): Option<&Level> = levels.get(&level.0) else {
+        return;
+    };
+    // is the item below the cursor part of a room?
+    // if so, should we start deleting or placing blocks?
+    let Some((_, room)) = level.room_at(pos) else {
+        return;
+    };
+    let is_air = room.get(pos.to_tile_coords()) == 0;
+    let tile_to_place = if is_air { 1 } else { 0 };
+    writer.write(PlaceBlockMessage {
+        pos: pos.to_tile_coords(),
+        block: tile_to_place,
+    });
+    state.set(EditState::PlacingBlocks(tile_to_place))
+}
+
+fn level_cursor_up(event: On<PointerRelease>, mut state: ResMut<NextState<EditState>>) {
+    if event.button != PointerButton::Primary {
+        return;
+    }
+    state.set(EditState::Neutral);
+}
+
+#[derive(Message, Copy, Clone, PartialEq, Debug)]
+struct PlaceBlockMessage {
+    pub pos: TileCoords,
+    pub block: u8,
+}
+fn place_blocks(
+    mut messages: MessageReader<PlaceBlockMessage>,
+    mut levels: ResMut<Assets<Level>>,
+    level: Single<&LevelParent>,
+) {
+    let Some(level) = levels.get_mut(&level.0) else {
+        return;
+    };
+
+    for place_block in messages.read() {
+        let Some((_, room)) = level.room_at(place_block.pos.to_pixel_position()) else {
+            return;
+        };
+        let current_block = room.get(place_block.pos);
+
+        // air
+        if current_block == place_block.block {
+            return;
+        }
+
+        // let pos_scaled = place_block.pos.to_pixel_position();
+        //
+        // let mut meshes = world.resource_mut::<Assets<Mesh>>();
+        // let mesh = meshes.add(bevy::prelude::Rectangle::new(TILE_SIZE_F, TILE_SIZE_F));
+        //
+        // let mut materials = world.resource_mut::<Assets<ColorMaterial>>();
+        // let material = materials.add(Color::srgb(0.2, 0.2, 0.2));
+        //
+        // world.spawn((
+        //     Block,
+        //     pos_scaled,
+        //     Mesh2d(mesh),
+        //     MeshMaterial2d::<ColorMaterial>(material),
+        //     ChildOf(parent),
+        // ));
     }
 }

@@ -80,8 +80,8 @@ pub fn spawn_menu(mut commands: Commands, fonts: Res<TextFonts>) {
                 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                 // TOP OF THE LEVEL
             ]),
-            bottom_left: ivec2(-20, -8),
-            size: uvec2(40, 20),
+            bottom_left: TileCoords(ivec2(-20, -8)),
+            size: TileCoords(ivec2(40, 20)),
             entities: default(),
             extra: default(),
         };
@@ -90,6 +90,14 @@ pub fn spawn_menu(mut commands: Commands, fonts: Res<TextFonts>) {
             RoomEntity {
                 ty: Identifier::const_vanilla("spikes"),
                 pos: vec2(0., 40.),
+                attrs: default(),
+            },
+        );
+        room.entities.insert(
+            2,
+            RoomEntity {
+                ty: Identifier::const_vanilla("spikes"),
+                pos: vec2(16., 40.),
                 attrs: default(),
             },
         );

@@ -15,7 +15,7 @@ where
 
     fn offset(&self, offset: Vec2) -> Self;
     fn offset_position(&self, position: impl Pos) -> Self {
-        self.offset(position.to_point())
+        self.offset(position.to_pixel())
     }
 
     fn top(&self) -> f32;
@@ -24,8 +24,8 @@ where
     fn right(&self) -> f32;
     fn aabb(&self) -> Rectangle {
         Rectangle::from_corners(
-            vec2(self.left(), self.top()),
-            vec2(self.right(), self.bottom()),
+            vec2(self.left(), self.top()).into(),
+            vec2(self.right(), self.bottom()).into(),
         )
     }
 
@@ -62,9 +62,9 @@ impl Collider {
         }
     }
 
-    pub fn grid(center: Vec2, tiles: Tiles) -> Self {
+    pub fn grid(bottom_left: Position, tiles: Tiles) -> Self {
         Self {
-            shapes: smallvec![Shape::grid(center, tiles)],
+            shapes: smallvec![Shape::grid(bottom_left, tiles)],
         }
     }
 }
@@ -130,14 +130,11 @@ pub enum Shape {
 }
 impl Shape {
     pub fn rectangle(width: f32, height: f32) -> Self {
-        Self::Rectangle(Rectangle {
-            size: vec2(width, height),
-            center: default(),
-        })
+        Self::Rectangle(Rectangle::from_width_height_centered(width, height))
     }
 
-    pub fn grid(center: Vec2, tiles: Tiles) -> Self {
-        Self::Grid(Grid::new(center, tiles))
+    pub fn grid(bottom_left: Position, tiles: Tiles) -> Self {
+        Self::Grid(Grid::new(bottom_left, tiles))
     }
 }
 
@@ -181,6 +178,6 @@ impl AnyCollider for Vec2 {
 
     fn intersects_line(&self, line: Line) -> bool {
         // this should be optimised
-        Line::new(*self, *self).intersects_line(line)
+        Line::new(Position::new(*self), Position::new(*self)).intersects_line(line)
     }
 }

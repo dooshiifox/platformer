@@ -3,54 +3,66 @@ use crate::{physics::AnyCollider, prelude::*};
 /// A rectangle collider.
 #[derive(Clone, Copy, Debug, PartialEq, Reflect)]
 pub struct Rectangle {
-    pub center: Vec2,
+    pub bottom_left: Position,
     pub size: Vec2,
 }
 impl Rectangle {
-    pub fn from_corners(corner_1: Vec2, corner_2: Vec2) -> Self {
-        let size = (corner_1 - corner_2).abs();
-        let bottom_left = corner_1.min(corner_2);
-        let center = bottom_left + size / 2.;
-        Rectangle { center, size }
+    pub fn from_corners(corner_1: Position, corner_2: Position) -> Self {
+        let size = (corner_1 - corner_2).as_raw().abs();
+        let bottom_left = corner_1.as_raw().min(corner_2.as_raw());
+        Rectangle {
+            bottom_left: bottom_left.into(),
+            size,
+        }
+    }
+
+    pub fn from_size_centered(size: Vec2) -> Self {
+        Rectangle {
+            bottom_left: (-size / 2.).into(),
+            size,
+        }
+    }
+    pub fn from_width_height_centered(width: f32, height: f32) -> Self {
+        Self::from_size_centered(vec2(width, height))
     }
 
     pub fn left_line(self) -> Line {
         Line::new(
-            vec2(self.left(), self.top()),
-            vec2(self.left(), self.bottom()),
+            vec2(self.left(), self.top()).into(),
+            vec2(self.left(), self.bottom()).into(),
         )
     }
     pub fn right_line(self) -> Line {
         Line::new(
-            vec2(self.right(), self.top()),
-            vec2(self.right(), self.bottom()),
+            vec2(self.right(), self.top()).into(),
+            vec2(self.right(), self.bottom()).into(),
         )
     }
     pub fn top_line(self) -> Line {
         Line::new(
-            vec2(self.left(), self.top()),
-            vec2(self.right(), self.top()),
+            vec2(self.left(), self.top()).into(),
+            vec2(self.right(), self.top()).into(),
         )
     }
     pub fn bottom_line(self) -> Line {
         Line::new(
-            vec2(self.left(), self.bottom()),
-            vec2(self.right(), self.bottom()),
+            vec2(self.left(), self.bottom()).into(),
+            vec2(self.right(), self.bottom()).into(),
         )
     }
 
-    pub fn get_sector(self, point: Vec2) -> PointSectors {
+    pub fn get_sector(self, point: Position) -> PointSectors {
         let mut sector = PointSectors::Center;
 
-        if point.x < self.left() {
+        if point.as_raw().x < self.left() {
             sector |= PointSectors::Left;
-        } else if point.x >= self.right() {
+        } else if point.as_raw().x >= self.right() {
             sector |= PointSectors::Right;
         }
 
-        if point.y >= self.top() {
+        if point.as_raw().y >= self.top() {
             sector |= PointSectors::Top;
-        } else if point.y < self.bottom() {
+        } else if point.as_raw().y < self.bottom() {
             sector |= PointSectors::Bottom;
         }
 
@@ -62,32 +74,39 @@ impl Rectangle {
         let bottom = self.bottom().min(other.bottom());
         let left = self.left().min(other.left());
         let right = self.right().max(other.right());
-        Self::from_corners(vec2(left, top), vec2(right, bottom))
+        Self::from_corners(vec2(left, top).into(), vec2(right, bottom).into())
+    }
+
+    pub fn top_right(self) -> Position {
+        self.bottom_left + self.size
+    }
+    pub fn center(self) -> Position {
+        self.bottom_left + self.size / 2.
     }
 }
 
 impl AnyCollider for Rectangle {
     fn render(&self, gizmos: &mut Gizmos, color: Color) {
-        gizmos.rect_2d(self.center, self.size, color);
+        gizmos.rect_2d(self.center().as_raw(), self.size, color);
     }
 
     fn top(&self) -> f32 {
-        self.center.y + self.size.y / 2.
+        self.top_right().as_raw().y
     }
     fn bottom(&self) -> f32 {
-        self.center.y - self.size.y / 2.
+        self.bottom_left.as_raw().y
     }
     fn left(&self) -> f32 {
-        self.center.x - self.size.x / 2.
+        self.bottom_left.as_raw().x
     }
     fn right(&self) -> f32 {
-        self.center.x + self.size.x / 2.
+        self.top_right().as_raw().x
     }
 
     fn offset(&self, offset: Vec2) -> Self {
         Self {
             size: self.size,
-            center: offset + self.center,
+            bottom_left: self.bottom_left + offset,
         }
     }
 
@@ -99,7 +118,7 @@ impl AnyCollider for Rectangle {
     }
 
     fn intersects_circle(&self, circle: Circle) -> bool {
-        if self.intersects_point(circle.center) {
+        if self.intersects_point(circle.center.as_raw()) {
             return true;
         }
 
@@ -179,7 +198,7 @@ mod test {
 
     #[test]
     fn test_corners() {
-        let rect = Rectangle::from_corners(vec2(0.0, -20.0), vec2(15., 10.));
+        let rect = Rectangle::from_corners(vec2(0.0, -20.0).into(), vec2(15., 10.).into());
         assert_eq!(rect.top(), 10.);
         assert_eq!(rect.bottom(), -20.);
         assert_eq!(rect.left(), 0.);
@@ -189,16 +208,19 @@ mod test {
     #[test]
     fn test_intersection() {
         assert!(
-            !Rectangle::from_corners(vec2(0.0, 0.0), vec2(10., 10.))
-                .intersects_rect(Rectangle::from_corners(vec2(20.0, 20.0), vec2(30., 30.)))
+            !Rectangle::from_corners(vec2(0.0, 0.0).into(), vec2(10., 10.).into()).intersects_rect(
+                Rectangle::from_corners(vec2(20.0, 20.0).into(), vec2(30., 30.).into())
+            )
         );
         assert!(
-            Rectangle::from_corners(vec2(0.0, 0.0), vec2(10., 10.))
-                .intersects_rect(Rectangle::from_corners(vec2(5.0, 5.0), vec2(15., 15.)))
+            Rectangle::from_corners(vec2(0.0, 0.0).into(), vec2(10., 10.).into()).intersects_rect(
+                Rectangle::from_corners(vec2(5.0, 5.0).into(), vec2(15., 15.).into())
+            )
         );
         assert!(
-            !Rectangle::from_corners(vec2(0.0, 0.0), vec2(10., 10.))
-                .intersects_rect(Rectangle::from_corners(vec2(0.0, 10.0), vec2(10., 15.)))
+            !Rectangle::from_corners(vec2(0.0, 0.0).into(), vec2(10., 10.).into()).intersects_rect(
+                Rectangle::from_corners(vec2(0.0, 10.0).into(), vec2(10., 15.).into())
+            )
         );
     }
 }

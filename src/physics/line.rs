@@ -2,37 +2,37 @@ use crate::prelude::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Reflect)]
 pub struct Line {
-    pub start: Vec2,
-    pub end: Vec2,
+    pub start: Position,
+    pub end: Position,
 }
 impl Line {
-    pub fn new(start: Vec2, end: Vec2) -> Self {
+    pub fn new(start: Position, end: Position) -> Self {
         Self { start, end }
     }
 
-    pub fn closest_point(self, point: Vec2) -> Vec2 {
+    pub fn closest_point(self, point: Position) -> Position {
         let v = self.end - self.start;
-        let t = (point - self.start).dot(v) / v.dot(v);
+        let t = (point - self.start).as_raw().dot(v.as_raw()) / v.as_raw().dot(v.as_raw());
         let t = t.clamp(0., 1.);
-        self.start + v * t
+        self.start + v.as_raw() * t
     }
 }
 impl AnyCollider for Line {
     fn render(&self, gizmos: &mut Gizmos, color: Color) {
-        gizmos.line_2d(self.start, self.end, color);
+        gizmos.line_2d(self.start.as_raw(), self.end.as_raw(), color);
     }
 
     fn top(&self) -> f32 {
-        self.start.y.max(self.end.y)
+        self.start.as_raw().y.max(self.end.as_raw().y)
     }
     fn bottom(&self) -> f32 {
-        self.start.y.min(self.end.y)
+        self.start.as_raw().y.min(self.end.as_raw().y)
     }
     fn left(&self) -> f32 {
-        self.start.x.min(self.end.x)
+        self.start.as_raw().x.min(self.end.as_raw().x)
     }
     fn right(&self) -> f32 {
-        self.start.x.max(self.end.x)
+        self.start.as_raw().x.max(self.end.as_raw().x)
     }
 
     fn offset(&self, offset: Vec2) -> Self {
@@ -57,14 +57,14 @@ impl AnyCollider for Line {
 
     #[allow(clippy::needless_bool, reason = "cleaner this way")]
     fn intersects_line(&self, line: Line) -> bool {
-        let b3 = self.end - self.start;
-        let d = line.end - line.start;
+        let b3 = (self.end - self.start).as_raw();
+        let d = (line.end - line.start).as_raw();
         let b_dot_d_perp = b3.x * d.y - b3.y * d.x;
         if b_dot_d_perp == 0. {
             return false;
         }
 
-        let c = line.start - self.start;
+        let c = (line.start - self.start).as_raw();
         let t = (c.x * d.y - c.y * d.x) / b_dot_d_perp;
         if t < 0. || t > 1. {
             return false;
