@@ -83,7 +83,7 @@ pub trait RunIf<O, Marker = ()>: Sized {
         C: SystemCondition<CM>;
 
     fn run_in_menu(self) -> O {
-        self.run_if_shared(in_state(GameState::MainMenu))
+        self.run_if_shared(in_main_menu)
     }
 
     fn run_in_level(self) -> O {
