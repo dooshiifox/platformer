@@ -1,6 +1,9 @@
 pub mod picking;
 
-use crate::{game::level::LevelParent, prelude::*};
+use crate::{
+    game::level::{LevelParent, RoomParent},
+    prelude::*,
+};
 
 pub struct EditorPlugin;
 impl Plugin for EditorPlugin {
@@ -184,36 +187,41 @@ fn place_blocks(
     mut messages: MessageReader<PlaceBlockMessage>,
     mut levels: ResMut<Assets<Level>>,
     level: Single<&LevelParent>,
+    mut rooms: Query<(&RoomParent, &mut Collider)>,
 ) {
-    let Some(level) = levels.get_mut(&level.0) else {
+    // my ide cant infer this type for some reason
+    let Some(mut level): Option<bevy::asset::AssetMut<'_, Level>> = levels.get_mut(&level.0) else {
         return;
     };
 
     for place_block in messages.read() {
-        let Some((_, room)) = level.room_at(place_block.pos.to_pixel_position()) else {
+        let Some((room_id, room)) = level.room_at_mut(place_block.pos.to_pixel_position()) else {
             return;
         };
         let current_block = room.get(place_block.pos);
-
-        // air
         if current_block == place_block.block {
             return;
         }
 
-        // let pos_scaled = place_block.pos.to_pixel_position();
-        //
-        // let mut meshes = world.resource_mut::<Assets<Mesh>>();
-        // let mesh = meshes.add(bevy::prelude::Rectangle::new(TILE_SIZE_F, TILE_SIZE_F));
-        //
-        // let mut materials = world.resource_mut::<Assets<ColorMaterial>>();
-        // let material = materials.add(Color::srgb(0.2, 0.2, 0.2));
-        //
-        // world.spawn((
-        //     Block,
-        //     pos_scaled,
-        //     Mesh2d(mesh),
-        //     MeshMaterial2d::<ColorMaterial>(material),
-        //     ChildOf(parent),
-        // ));
+        let relative_tile_pos = place_block.pos - room.bottom_left;
+        room.set_relative(relative_tile_pos, place_block.block);
+
+        let Some((_, mut room_collider)) = rooms
+            .iter_mut()
+            .find(|(room_parent, _)| room_parent.0 == room_id)
+        else {
+            return;
+        };
+
+        if let Some(grid) = room_collider
+            .shapes
+            .iter_mut()
+            .find_map(|collider| match collider {
+                crate::physics::collider::Shape::Grid(grid) => Some(grid),
+                _ => None,
+            })
+        {
+            grid.set_tile(relative_tile_pos, place_block.block != 0);
+        };
     }
 }

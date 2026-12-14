@@ -53,7 +53,7 @@ where
 #[derive(Clone, Component, Debug, PartialEq, Reflect)]
 #[require(Position)]
 pub struct Collider {
-    shapes: SmallVec<[Shape; 2]>,
+    pub shapes: SmallVec<[Shape; 2]>,
 }
 impl Collider {
     pub fn rectangle(width: f32, height: f32) -> Self {

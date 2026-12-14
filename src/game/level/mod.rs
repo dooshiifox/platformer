@@ -87,6 +87,13 @@ impl Level {
             .find(|(_id, room)| room.contains_position(pos))
             .map(|(id, room)| (*id, room))
     }
+
+    pub fn room_at_mut(&mut self, pos: Position) -> Option<(u32, &mut room::Room)> {
+        self.rooms
+            .iter_mut()
+            .find(|(_id, room)| room.contains_position(pos))
+            .map(|(id, room)| (*id, room))
+    }
 }
 
 #[derive(Reflect, PartialEq, Eq, Debug, Hash, Clone, Copy, Default)]

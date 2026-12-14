@@ -28,21 +28,37 @@ pub struct Room {
     pub extra: IdMap,
 }
 impl Room {
+    /// Gets the index into `self.blocks`. `pos` is in world-space, not relative to the room.
     pub fn get_index(&self, pos: TileCoords) -> usize {
         self.get_relative_index(pos - self.bottom_left)
     }
-    /// Gets the index into `self.blocks`. Note that `pos` is relative to the
-    /// bottom left.
+    /// Gets the index into `self.blocks`. `(0, 0)` corresponds to the bottom-left
     pub fn get_relative_index(&self, pos: TileCoords) -> usize {
+        assert!(
+            pos.x >= 0 && pos.y >= 0 && pos.x < self.size.x && pos.y < self.size.y,
+            "position out of bounds: tried to get position ({}, {})",
+            pos.x,
+            pos.y
+        );
         (pos.y * self.size.x + pos.x) as usize
     }
+    /// Gets the block at `pos`. `pos` is in world-space, not relative to the room.
     pub fn get(&self, pos: TileCoords) -> u8 {
         self.blocks[self.get_index(pos)]
     }
-    /// Gets the block at `pos`. Note that `pos` is relative to the
-    /// bottom left.
+    /// Gets the block at `pos`. `(0, 0)` corresponds to the bottom-left
     pub fn get_relative(&self, pos: TileCoords) -> u8 {
         self.blocks[self.get_relative_index(pos)]
+    }
+    /// Sets the block at `pos`. `(0, 0)` corresponds to the bottom-left
+    pub fn set_relative(&mut self, pos: TileCoords, tile: u8) {
+        let index = self.get_relative_index(pos);
+        if self.blocks[index] == tile {
+            // we actually dont need to do anything
+            return;
+        }
+        let blocks = Arc::make_mut(&mut self.blocks);
+        blocks[index] = tile;
     }
 
     pub fn bottom(&self) -> i32 {
@@ -90,7 +106,6 @@ impl Room {
                 if self.get_relative(pos) != 0 {
                     tiles.set(pos, true);
                 }
-                self.spawn_block(world, room_parent, pos);
             }
         }
 
@@ -99,36 +114,4 @@ impl Room {
             .insert(Collider::grid(Position::default(), tiles));
         crate::game::entity::spawn_entities(world, room_parent, &self.entities);
     }
-
-    /// Spawns a block. Note that `pos` is relative to the bottom-left of the room.
-    pub fn spawn_block(&self, world: &mut World, parent: Entity, pos: TileCoords) {
-        let block = self.get_relative(pos);
-
-        // air
-        if block == 0 {
-            return;
-        }
-
-        let pos_scaled = pos.to_pixel_position();
-
-        let mut meshes = world.resource_mut::<Assets<Mesh>>();
-        let mesh = meshes.add(bevy::prelude::Rectangle::new(TILE_SIZE_F, TILE_SIZE_F));
-
-        let mut materials = world.resource_mut::<Assets<ColorMaterial>>();
-        let material = materials.add(Color::srgb(0.2, 0.2, 0.2));
-
-        world.spawn((
-            Block,
-            pos_scaled,
-            Mesh2d(mesh),
-            MeshMaterial2d::<ColorMaterial>(material),
-            ChildOf(parent),
-        ));
-    }
 }
-
-component!(
-    /// An interactible block in the world
-    #[require(Name::new("Block"))]
-    pub struct Block;
-);
