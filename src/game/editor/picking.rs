@@ -123,76 +123,74 @@ fn region_picking(
 
         let picks: Vec<(Entity, HitData)> = sorted_sprites
             .iter()
-            .filter_map(
-                |(entity, transform, region, pickable, sprite_render_layers)| {
-                    if blocked {
-                        return None;
-                    }
+            .filter_map(|(entity, transform, region, pickable, render_layers)| {
+                if blocked {
+                    return None;
+                }
 
-                    // Filter out sprites based on whether they share RenderLayers with the current
-                    // ray's associated camera.
-                    // Any entity without a RenderLayers component will by default be
-                    // on RenderLayers::layer(0) only.
-                    if !cam_render_layers
-                        .unwrap_or_default()
-                        .intersects(sprite_render_layers.unwrap_or_default())
-                    {
-                        return None;
-                    }
+                // Filter out sprites based on whether they share RenderLayers with the current
+                // ray's associated camera.
+                // Any entity without a RenderLayers component will by default be
+                // on RenderLayers::layer(0) only.
+                if !cam_render_layers
+                    .unwrap_or_default()
+                    .intersects(render_layers.unwrap_or_default())
+                {
+                    return None;
+                }
 
-                    // Transform cursor line segment to sprite coordinate system
-                    let world_to_region = transform.affine().inverse();
-                    let cursor_start_region = world_to_region.transform_point3(ray.origin);
-                    let cursor_end_region = world_to_region.transform_point3(cursor_ray_end);
+                // Transform cursor line segment to sprite coordinate system
+                let world_to_region = transform.affine().inverse();
+                let cursor_start_region = world_to_region.transform_point3(ray.origin);
+                let cursor_end_region = world_to_region.transform_point3(cursor_ray_end);
 
-                    // Find where the cursor segment intersects the plane Z=0 (which is the sprite's
-                    // plane in sprite-local space). It may not intersect if, for example, we're
-                    // viewing the sprite side-on
-                    if cursor_start_region.z == cursor_end_region.z {
-                        // Cursor ray is parallel to the sprite and misses it
-                        return None;
-                    }
-                    let lerp_factor =
-                        f32::inverse_lerp(cursor_start_region.z, cursor_end_region.z, 0.0);
-                    if !(0.0..=1.0).contains(&lerp_factor) {
-                        // Lerp factor is out of range, meaning that while an infinite line cast by
-                        // the cursor would intersect the sprite, the sprite is not between the
-                        // camera's near and far planes
-                        return None;
-                    }
-                    // Otherwise we can interpolate the xy of the start and end positions by the
-                    // lerp factor to get the cursor position in sprite space!
-                    let cursor_pos_region = cursor_start_region
-                        .lerp(cursor_end_region, lerp_factor)
-                        .xy();
+                // Find where the cursor segment intersects the plane Z=0 (which is the sprite's
+                // plane in sprite-local space). It may not intersect if, for example, we're
+                // viewing the sprite side-on
+                if cursor_start_region.z == cursor_end_region.z {
+                    // Cursor ray is parallel to the sprite and misses it
+                    return None;
+                }
+                let lerp_factor =
+                    f32::inverse_lerp(cursor_start_region.z, cursor_end_region.z, 0.0);
+                if !(0.0..=1.0).contains(&lerp_factor) {
+                    // Lerp factor is out of range, meaning that while an infinite line cast by
+                    // the cursor would intersect the sprite, the sprite is not between the
+                    // camera's near and far planes
+                    return None;
+                }
+                // Otherwise we can interpolate the xy of the start and end positions by the
+                // lerp factor to get the cursor position in sprite space!
+                let cursor_pos_region = cursor_start_region
+                    .lerp(cursor_end_region, lerp_factor)
+                    .xy();
 
-                    // info!(?cursor_pos_region, ?world_to_region, ?region);
+                // info!(?cursor_pos_region, ?world_to_region, ?region);
 
-                    if !region.intersects_point(cursor_pos_region) {
-                        return None;
-                    }
+                if !region.intersects_point(cursor_pos_region) {
+                    return None;
+                }
 
-                    blocked = pickable.should_block_lower;
+                blocked = pickable.should_block_lower;
 
-                    let hit_pos_world = transform.transform_point(cursor_pos_region.extend(0.0));
-                    // Transform point from world to camera space to get the Z distance
-                    let hit_pos_cam = cam_transform
-                        .affine()
-                        .inverse()
-                        .transform_point3(hit_pos_world);
-                    // HitData requires a depth as calculated from the camera's near clipping plane
-                    let depth = -cam_ortho.near - hit_pos_cam.z;
-                    Some((
-                        *entity,
-                        HitData::new(
-                            cam_entity,
-                            depth,
-                            Some(hit_pos_world),
-                            Some(*transform.back()),
-                        ),
-                    ))
-                },
-            )
+                let hit_pos_world = transform.transform_point(cursor_pos_region.extend(0.0));
+                // Transform point from world to camera space to get the Z distance
+                let hit_pos_cam = cam_transform
+                    .affine()
+                    .inverse()
+                    .transform_point3(hit_pos_world);
+                // HitData requires a depth as calculated from the camera's near clipping plane
+                let depth = -cam_ortho.near - hit_pos_cam.z;
+                Some((
+                    *entity,
+                    HitData::new(
+                        cam_entity,
+                        depth,
+                        Some(hit_pos_world),
+                        Some(*transform.back()),
+                    ),
+                ))
+            })
             .collect();
 
         Some((ray_id.pointer, picks, camera.order))

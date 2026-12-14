@@ -65,27 +65,25 @@ impl Room {
         self.bottom_left.y
     }
     pub fn top(&self) -> i32 {
-        self.bottom_left.y + self.size.y
+        self.bottom_left.y + self.size.y - 1
     }
     pub fn left(&self) -> i32 {
         self.bottom_left.x
     }
     pub fn right(&self) -> i32 {
-        self.bottom_left.x + self.size.x
-    }
-    pub fn rect(&self) -> Rectangle {
-        Rectangle {
-            bottom_left: self.bottom_left.to_pixel_position(),
-            size: self.size.to_pixel_position().as_raw(),
-        }
+        self.bottom_left.x + self.size.x - 1
     }
     pub fn contains_position(&self, pos: Position) -> bool {
-        self.rect().intersects_point(pos.as_raw())
+        let tile = pos.to_tile_coords();
+        tile.x >= self.left()
+            && tile.y >= self.bottom()
+            && tile.x <= self.right()
+            && tile.y <= self.top()
     }
 
     pub fn iter(&self) -> impl Iterator<Item = TileCoords> {
-        (self.bottom()..self.top())
-            .flat_map(|y| (self.left()..self.right()).map(move |x| TileCoords(ivec2(x, y))))
+        (self.bottom()..=self.top())
+            .flat_map(|y| (self.left()..=self.right()).map(move |x| TileCoords(ivec2(x, y))))
     }
 
     pub fn spawn(&self, id: u32, level_parent: Entity, world: &mut World) {

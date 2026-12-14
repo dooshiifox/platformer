@@ -25,7 +25,8 @@ impl Plugin for EditorPlugin {
             )
             .add_systems(OnExitEditor, EditorPickable::on_leave_editor)
             // .add_systems(OnExitEditor, cleanup_ghost_blocks)
-            .add_plugins(picking::RegionPickingPlugin);
+            .add_plugins(picking::RegionPickingPlugin)
+            .add_observer(stop_placing_blocks.run_in_editor());
     }
 }
 
@@ -87,11 +88,11 @@ fn add_level_observers(
     for level in levels {
         commands
             .entity(level)
-            .observe(level_cursor_enter.run_in_editor())
-            .observe(level_cursor_move.run_in_editor())
-            .observe(level_cursor_down.run_in_editor())
-            .observe(level_cursor_leave)
-            .observe(level_cursor_up)
+            .observe(spawn_ghost_block.run_in_editor())
+            .observe(update_ghost_block.run_in_editor())
+            .observe(start_placing_blocks.run_in_editor())
+            .observe(move_place_blocks.run_in_editor())
+            .observe(despawn_ghost_blocks)
             .insert((
                 EditorPickable,
                 PickableRegion::Custom(Collider::rectangle(1000000., 1000000.)),
@@ -104,7 +105,7 @@ component!(
     pub struct EditorGhostBlock;
 );
 
-fn level_cursor_enter(
+fn spawn_ghost_block(
     event: On<PointerEnter>,
     mut commands: Commands,
     level: Single<Entity, With<LevelParent>>,
@@ -122,8 +123,7 @@ fn level_cursor_enter(
         ChildOf(level.entity()),
     ));
 }
-
-fn level_cursor_move(
+fn update_ghost_block(
     event: On<PointerMove>,
     mut existing_ghosts: Query<&mut Position, With<EditorGhostBlock>>,
 ) {
@@ -131,8 +131,7 @@ fn level_cursor_move(
         *pos = Position::new(event.hit.position.unwrap_or_default().xy()).tile_aligned();
     }
 }
-
-fn level_cursor_leave(
+fn despawn_ghost_blocks(
     _event: On<PointerLeave>,
     mut commands: Commands,
     existing_ghosts: Query<Entity, With<EditorGhostBlock>>,
@@ -142,7 +141,7 @@ fn level_cursor_leave(
     }
 }
 
-fn level_cursor_down(
+fn start_placing_blocks(
     event: On<PointerPress>,
     levels: Res<Assets<Level>>,
     level: Single<&LevelParent>,
@@ -170,12 +169,55 @@ fn level_cursor_down(
     });
     state.set(EditState::PlacingBlocks(tile_to_place))
 }
+fn move_place_blocks(
+    event: On<PointerMove>,
+    state: Res<State<EditState>>,
+    mut last_position: Local<Position>,
+    mut writer: MessageWriter<PlaceBlockMessage>,
+) {
+    let pos = Position::new(event.hit.position.unwrap_or_default().xy());
+    let EditState::PlacingBlocks(block) = state.get() else {
+        *last_position = pos;
+        return;
+    };
 
-fn level_cursor_up(event: On<PointerRelease>, mut state: ResMut<NextState<EditState>>) {
+    // this could be optimised but i cant be bothered ngl
+    /// A placement will be made every n pixels travelled between last frame and
+    /// this frame
+    const PIXELS_TO_CHECK: f32 = 4.;
+    let difference = pos - *last_position;
+    if difference != Position::new(vec2(0., 0.)) {
+        let steps = (difference.length() / PIXELS_TO_CHECK) as usize;
+        let step_distance = difference / (steps as f32);
+        let mut interpolated_pos = *last_position;
+        for _ in 0..steps {
+            writer.write(PlaceBlockMessage {
+                pos: interpolated_pos.to_tile_coords(),
+                block: *block,
+            });
+            interpolated_pos += step_distance;
+        }
+    }
+
+    writer.write(PlaceBlockMessage {
+        pos: pos.to_tile_coords(),
+        block: *block,
+    });
+
+    *last_position = pos;
+}
+fn stop_placing_blocks(
+    event: On<PointerRelease>,
+    current_state: Res<State<EditState>>,
+    mut next_state: ResMut<NextState<EditState>>,
+) {
     if event.button != PointerButton::Primary {
         return;
     }
-    state.set(EditState::Neutral);
+    if !matches!(current_state.get(), EditState::PlacingBlocks(_)) {
+        return;
+    }
+    next_state.set(EditState::Neutral);
 }
 
 #[derive(Message, Copy, Clone, PartialEq, Debug)]
@@ -196,11 +238,11 @@ fn place_blocks(
 
     for place_block in messages.read() {
         let Some((room_id, room)) = level.room_at_mut(place_block.pos.to_pixel_position()) else {
-            return;
+            continue;
         };
         let current_block = room.get(place_block.pos);
         if current_block == place_block.block {
-            return;
+            continue;
         }
 
         let relative_tile_pos = place_block.pos - room.bottom_left;
@@ -210,7 +252,7 @@ fn place_blocks(
             .iter_mut()
             .find(|(room_parent, _)| room_parent.0 == room_id)
         else {
-            return;
+            continue;
         };
 
         if let Some(grid) = room_collider

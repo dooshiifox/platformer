@@ -1,5 +1,5 @@
 use crate::prelude::*;
-use std::ops::{Add, Div, Sub};
+use std::ops::{Add, AddAssign, Div, Sub};
 
 pub struct PositionPlugin;
 impl Plugin for PositionPlugin {
@@ -46,6 +46,9 @@ pub trait Pos: Sized {
     }
     fn to_tile_coords(self) -> TileCoords {
         TileCoords((self.as_raw() / TILE_SIZE_F).round().as_ivec2())
+    }
+    fn length(self) -> f32 {
+        self.as_raw().length()
     }
 }
 
@@ -167,6 +170,11 @@ macro_rules! pos {
 
             fn add(self, rhs: Self) -> Self::Output {
                 Self(self.0 + rhs.0)
+            }
+        }
+        impl AddAssign for $ty {
+            fn add_assign(&mut self, rhs: Self) {
+                self.0 += rhs.0;
             }
         }
         impl Sub<Vec2> for $ty {
