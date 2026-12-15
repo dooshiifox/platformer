@@ -20,5 +20,13 @@ import bevy_sprite_render::mesh2d::{
 
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
-    return vec4(1.0, 1.0, 0.0, 1.0);
+    let tilemap_size = textureDimensions(tile_data, 0);
+    let tile_uv = in.uv * vec2<f32>(tilemap_size);
+    var tile_coord = clamp(vec2<u32>(floor(tile_uv)), vec2<u32>(0), tilemap_size - 1);
+    var local_uv = tile_uv - vec2<f32>(tile_coord);
+
+    tile_coord.y = tilemap_size.y - 1 - tile_coord.y;
+    let data = textureLoad(tile_data, tile_coord, 0).r;
+
+    return vec4(1.0, 1.0, 0.0, f32(data));
 }
