@@ -16,6 +16,7 @@ const ROOM_NAME_ID: Identifier = Identifier::const_vanilla("name");
 const ROOM_POSITION_ID: Identifier = Identifier::const_vanilla("pos");
 const ROOM_SIZE_ID: Identifier = Identifier::const_vanilla("size");
 const ROOM_ENTITIES_ID: Identifier = Identifier::const_vanilla("entities");
+const ROOM_TILES_ID: Identifier = Identifier::const_vanilla("tiles");
 const ROOM_BLOCKS_ID: Identifier = Identifier::const_vanilla("blocks");
 
 const ENTITY_INDEX_ID: Identifier = Identifier::const_vanilla("id");
@@ -107,6 +108,7 @@ pub fn write_level(level: &Level, writer: &mut Vec<u8>) {
 fn write_room(room: &Room, writer: &mut Vec<u8>) {
     let mut data = room.extra.clone();
     data.insert(ROOM_NAME_ID, Value::String(room.name.to_string().into()));
+    data.insert(ROOM_TILES_ID, Value::U8IdMap(room.tiles.clone()));
     data.insert(
         ROOM_BLOCKS_ID,
         Value::RleBytes(super::parse_value::RunLengthEncoding(Arc::clone(
@@ -147,6 +149,9 @@ pub async fn parse_room<'a>(parser: &mut Parser<'a>) -> Result<Room, ParseLevelE
     let name = room_data
         .get_str(&ROOM_NAME_ID)
         .map_err(ParseLevelError::RoomName)?;
+    let tiles = room_data
+        .take_u8id_map(&ROOM_TILES_ID)
+        .map_err(ParseLevelError::RoomTiles)?;
     let blocks = room_data
         .get_bytes(&ROOM_BLOCKS_ID)
         .map_err(ParseLevelError::RoomBlocks)?;
@@ -185,6 +190,7 @@ pub async fn parse_room<'a>(parser: &mut Parser<'a>) -> Result<Room, ParseLevelE
 
     let room = Room {
         name,
+        tiles,
         blocks,
         bottom_left: TileCoords(pos),
         size: TileCoords(size.as_ivec2()),

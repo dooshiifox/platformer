@@ -39,7 +39,7 @@ macro_rules! game_entity {
                 let bundle = world.run_system_with(id, attrs).unwrap();
 
                 world.spawn((
-                    super::GameEntityComponent {
+                    $crate::game::entity::GameEntityComponent {
                         id: game_entity_id,
                         ty: std::any::TypeId::of::<Self>(),
                     },
@@ -109,6 +109,7 @@ impl GameEntityRegistry {
 }
 
 #[derive(Component)]
+#[require(Depth::Entity)]
 pub struct GameEntityComponent {
     id: u64,
     ty: TypeId,

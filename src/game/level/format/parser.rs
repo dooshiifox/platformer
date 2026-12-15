@@ -235,6 +235,9 @@ pub enum ReadValueError {
         "Too much memory was asked to be allocated. Text may be being parsed as an amount. Index {index} / parsed as 0x{value:x}"
     )]
     OverAllocationBudget { index: usize, value: usize },
+
+    #[error("Zero parsed in a non-zero value at {index}")]
+    NonZeroZero { index: usize },
 }
 
 #[derive(thiserror::Error, PartialEq, Debug, Reflect)]

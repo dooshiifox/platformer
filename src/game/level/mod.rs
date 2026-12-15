@@ -1,5 +1,6 @@
 pub mod format;
 pub mod room;
+pub mod tilemap;
 
 use std::path::Path;
 
@@ -14,6 +15,7 @@ impl Plugin for LevelPlugin {
             .register_asset_loader(LevelMetadataLoader)
             .init_asset::<Level>()
             .register_asset_loader(LevelLoader)
+            .add_plugins(tilemap::TilemapPlugin)
             .add_systems(
                 Update,
                 progress_from_loading.run_if(in_state(LevelState::Loading)),

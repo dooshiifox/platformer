@@ -30,6 +30,7 @@
         devShells.default = pkgs.mkShell rec {
           buildInputs = with pkgs; [
             rust-toolchain
+            cargo-expand
             mold
             pkg-config
             alsa-lib

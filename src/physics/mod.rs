@@ -13,7 +13,9 @@ pub use collide_system::WillCollide;
 pub use collider::{AnyCollider, Collider};
 pub use grid::{Grid, Tiles};
 pub use line::Line;
-pub use position::{GlobalPosition, LinearVelocity, Pos, Position, SpriteOffset, TileCoords};
+pub use position::{
+    Depth, GlobalPosition, LinearVelocity, Pos, Position, SpriteOffset, TileCoords,
+};
 pub use rectangle::Rectangle;
 
 pub struct PhysicsPlugin;

@@ -1,4 +1,13 @@
-use crate::{game::level::format::IdMap, physics::position::TileCoords, prelude::*};
+use std::num::NonZeroU8;
+
+use crate::{
+    game::level::{
+        format::IdMap,
+        tilemap::{Tilemap, tileset::Tileset},
+    },
+    physics::position::TileCoords,
+    prelude::*,
+};
 
 #[derive(Debug, Reflect, Clone, PartialEq, InspectorOptions)]
 pub struct RoomEntity {
@@ -11,6 +20,7 @@ pub struct RoomEntity {
 #[reflect(ReflectInspectorOptions)]
 pub struct Room {
     pub name: Arc<str>,
+    pub tiles: HashMap<NonZeroU8, Identifier>,
     /// The tiles in the room. Note that this is from the bottom left to the
     /// top right, ie
     /// ```text
@@ -18,6 +28,8 @@ pub struct Room {
     /// 345
     /// 012
     /// ```
+    ///
+    /// Each index is an entry into [`tiles`](Self::tiles).
     pub blocks: Arc<[u8]>,
     /// The bottom left corner, in tiles.
     pub bottom_left: TileCoords,
@@ -93,7 +105,26 @@ impl Room {
                 super::RoomParent(id),
                 ChildOf(level_parent),
                 Position::from_tile_coords(self.bottom_left),
+            ))
+            .id();
+        let tilesets = world.resource::<AssetServer>();
+        let handle = tilesets.load::<Tileset>("debug.tileset");
+        let fg_tiles = world
+            .spawn((
+                Tilemap {
+                    blocks: self.blocks.clone(),
+                    tilesets: HashMap::from_iter([(NonZeroU8::new(1).unwrap(), handle)]),
+                    size: self.size,
+                    outside_is_solid: true,
+                },
+                FgTiles,
+                ChildOf(room_parent),
+                Position::default(),
+                // center it relative to the parent (so the tiles mesh is also centered).
+                // for weird reasons we need to move it over half a tile
+                SpriteOffset(self.size.to_pixel_position() / 2. - vec2(4., 4.)),
                 SolidCollision,
+                Depth::FgTile,
             ))
             .id();
 
@@ -108,8 +139,13 @@ impl Room {
         }
 
         world
-            .entity_mut(room_parent)
-            .insert(Collider::grid(Position::default(), tiles));
+            .entity_mut(fg_tiles)
+            .insert(Collider::grid(default(), tiles));
         crate::game::entity::spawn_entities(world, room_parent, &self.entities);
     }
 }
+
+component!(
+    /// The foreground tiles of a room.
+    pub struct FgTiles;
+);

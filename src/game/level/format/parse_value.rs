@@ -1,4 +1,8 @@
-use std::{ops::Deref, sync::Arc};
+use std::{
+    num::{NonZero, NonZeroU8},
+    ops::Deref,
+    sync::Arc,
+};
 
 use super::parser::{Parser, ReadValueError};
 use crate::prelude::*;
@@ -77,6 +81,14 @@ impl IdMap {
     }
 
     #[inline]
+    pub fn take_u8id_map(
+        &mut self,
+        id: &Identifier,
+    ) -> Result<HashMap<NonZeroU8, Identifier>, GetError> {
+        get!(take self, id, Value::U8IdMap(map) => map)
+    }
+
+    #[inline]
     pub fn take_vec_id_map(&mut self, id: &Identifier) -> Result<Vec<IdMap>, GetError> {
         get!(take self, id, Value::VecIdMap(vecmap) => vecmap).map(|x| {
             // TODO: optimise this. Arc::try_unwrap and family dont work
@@ -141,6 +153,7 @@ pub enum Value {
     VecIdMap(Arc<[IdMap]>),
     IdMap(IdMap),
     Map(HashMap<String, Value>),
+    U8IdMap(HashMap<NonZeroU8, Identifier>),
 }
 
 #[derive(Debug, PartialEq, Clone, Reflect)]
@@ -197,6 +210,7 @@ impl ByteReadWrite for Value {
             // MAPS (0x60 - 0x7f)
             0x60 => Box::pin(IdMap::read(parser)).await.map(Value::IdMap),
             0x61 => Box::pin(HashMap::read(parser)).await.map(Value::Map),
+            0x62 => Box::pin(HashMap::read(parser)).await.map(Value::U8IdMap),
 
             // INVALID
             _ => Err(ReadValueError::UnexpectedByte {
@@ -304,6 +318,10 @@ impl ByteReadWrite for Value {
                 writer.push(0x61);
                 val.write(writer);
             }
+            Value::U8IdMap(val) => {
+                writer.push(0x62);
+                val.write(writer);
+            }
         }
     }
 }
@@ -387,6 +405,21 @@ impl ByteReadWrite for u64 {
 
     fn write(&self, writer: &mut Vec<u8>) {
         writer.extend_from_slice(&self.to_be_bytes());
+    }
+}
+impl<T> ByteReadWrite for NonZero<T>
+where
+    T: ByteReadWrite + std::num::ZeroablePrimitive,
+{
+    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
+        let t: T = T::read(parser).await?;
+        NonZero::new(t).ok_or(ReadValueError::NonZeroZero {
+            index: parser.index,
+        })
+    }
+
+    fn write(&self, writer: &mut Vec<u8>) {
+        self.get().write(writer)
     }
 }
 impl ByteReadWrite for IVec2 {

@@ -1,27 +1,28 @@
 use crate::prelude::*;
-use std::ops::{Add, AddAssign, Div, Sub};
+use std::ops::{Add, AddAssign, Div, Neg, Sub};
 
 pub struct PositionPlugin;
 impl Plugin for PositionPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(
-            FixedPostUpdate,
-            (LinearVelocity::update, GlobalPosition::propogate).chain(),
-        )
-        .add_systems(
-            PostUpdate,
-            GlobalPosition::update_transforms
-                .before(crate::ui::update_camera_and_ui)
-                .before(bevy_inspector_egui::bevy_egui::run_egui_context_pass_loop_system),
-        );
+        app.insert_resource(PixelAlign(true))
+            .add_systems(
+                FixedPostUpdate,
+                (LinearVelocity::update, GlobalPosition::propogate).chain(),
+            )
+            .add_systems(
+                PostUpdate,
+                GlobalPosition::update_transforms
+                    .before(crate::ui::update_camera_and_ui)
+                    .before(bevy_inspector_egui::bevy_egui::run_egui_context_pass_loop_system),
+            );
     }
 }
 
 component!(
     /// The sprites offset to the [`Position`]
-    #[derive(Clone, Copy, PartialEq)]
+    #[derive(Clone, Copy, PartialEq, Default)]
     #[require(Position)]
-    pub struct SpriteOffset(pub Vec2);
+    pub struct SpriteOffset(pub Position);
 );
 
 pub trait Pos: Sized {
@@ -97,20 +98,40 @@ impl GlobalPosition {
 
     pub fn update_transforms(
         mut entities: Query<
-            (&Position, Option<&SpriteOffset>, &mut Transform),
+            (
+                &Position,
+                Option<&SpriteOffset>,
+                Option<&Depth>,
+                &mut Transform,
+            ),
             Or<(Changed<Position>, Changed<SpriteOffset>)>,
         >,
+        pixel_align: Res<PixelAlign>,
     ) {
         entities
             .par_iter_mut()
-            .for_each(|(position, offset, mut transform)| {
-                transform.translation = (position.to_pixel()
-                    + offset.map(|x| x.0).unwrap_or_default())
-                .extend(transform.translation.z);
-                // transform.translation = position.as_raw().extend(0.)
+            .for_each(|(position, offset, depth, mut transform)| {
+                let position = if pixel_align.0 {
+                    position.to_pixel()
+                } else {
+                    position.as_raw()
+                };
+
+                let depth = depth
+                    .map(|x| *x as isize as f32)
+                    .unwrap_or(transform.translation.z);
+                transform.translation =
+                    (position + offset.cloned().unwrap_or_default().0.0).extend(depth);
             });
     }
 }
+
+resource!(
+    /// Whether entity positions should be pixel-aligned or not.
+    #[derive(InspectorOptions)]
+    #[reflect(InspectorOptions)]
+    pub struct PixelAlign(pub bool);
+);
 
 /// An object's position in the world, in pixels.
 ///
@@ -199,6 +220,14 @@ macro_rules! pos {
             }
         }
 
+        impl Neg for $ty {
+            type Output = Self;
+
+            fn neg(self) -> Self::Output {
+                Self(-self.0)
+            }
+        }
+
         impl From<Vec2> for $ty {
             fn from(vec2: Vec2) -> Self {
                 Self(vec2)
@@ -227,4 +256,13 @@ impl LinearVelocity {
                 position.0 += **velocity * delta;
             });
     }
+}
+
+#[derive(Clone, Copy, Component, Reflect, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Depth {
+    Background = -20,
+    BgTile = -10,
+    FgTile = 10,
+    Player = 20,
+    Entity = 30,
 }

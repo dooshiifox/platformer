@@ -1,7 +1,7 @@
 mod colliders;
 mod dog_keyboard;
 
-use crate::prelude::*;
+use crate::{physics::position::PixelAlign, prelude::*};
 use bevy::dev_tools::fps_overlay::{FpsOverlayConfig, FpsOverlayPlugin, FrameTimeGraphConfig};
 use bevy_inspector_egui::{bevy_egui::EguiPlugin, quick::WorldInspectorPlugin};
 
@@ -43,7 +43,8 @@ impl Plugin for DebugPlugin {
                 EguiPlugin::default(),
                 WorldInspectorPlugin::new().run_if(DebugFlag::is_enabled),
                 colliders::DebugCollidersPlugin,
-            ));
+            ))
+            .register_type::<PixelAlign>();
 
         #[cfg(debug_assertions)]
         {

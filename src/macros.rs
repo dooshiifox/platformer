@@ -47,7 +47,7 @@ macro_rules! resource(
         compile_error!("Doc comments are required");
     };
 
-    ($(#[$meta:meta])+ $vis:vis struct $name:ident($field_vis:vis $field:path);) => {
+    ($(#[$meta:meta])+ $vis:vis struct $name:ident($(#[$field_meta:meta])* $field_vis:vis $field:path);) => {
         #[derive(
             Resource,
             Reflect,
@@ -56,6 +56,9 @@ macro_rules! resource(
             DerefMut
         )]
         $(#[$meta])+
-        $vis struct $name($field_vis $field);
+        $vis struct $name(
+            $(#[$field_meta])*
+            $field_vis $field
+        );
     };
 );

@@ -201,6 +201,9 @@ pub enum ParseLevelError {
     EmptyRoomName,
 
     #[error(transparent)]
+    RoomTiles(GetError),
+
+    #[error(transparent)]
     RoomBlocks(GetError),
 
     #[error(transparent)]

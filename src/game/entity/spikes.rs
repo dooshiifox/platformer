@@ -16,7 +16,7 @@ game_entity!(
             Spikes,
             Mesh2d(mesh),
             MeshMaterial2d(material),
-            SpriteOffset(vec2(0., -2.5)),
+            SpriteOffset(Position::new(vec2(0., -2.5))),
             Collider::rectangle(TILE_SIZE_F, 3.).offset(vec2(0., -2.)),
             KillCollision,
         )

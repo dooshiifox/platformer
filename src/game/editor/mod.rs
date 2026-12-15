@@ -1,7 +1,7 @@
 pub mod picking;
 
 use crate::{
-    game::level::{LevelParent, RoomParent},
+    game::level::{LevelParent, RoomParent, room::FgTiles},
     prelude::*,
 };
 
@@ -229,7 +229,8 @@ fn place_blocks(
     mut messages: MessageReader<PlaceBlockMessage>,
     mut levels: ResMut<Assets<Level>>,
     level: Single<&LevelParent>,
-    mut rooms: Query<(&RoomParent, &mut Collider)>,
+    rooms: Query<(Entity, &RoomParent)>,
+    mut collision_tiles: Query<(&mut Collider, &ChildOf), With<FgTiles>>,
 ) {
     // my ide cant infer this type for some reason
     let Some(mut level): Option<bevy::asset::AssetMut<'_, Level>> = levels.get_mut(&level.0) else {
@@ -248,14 +249,21 @@ fn place_blocks(
         let relative_tile_pos = place_block.pos - room.bottom_left;
         room.set_relative(relative_tile_pos, place_block.block);
 
-        let Some((_, mut room_collider)) = rooms
-            .iter_mut()
-            .find(|(room_parent, _)| room_parent.0 == room_id)
+        let Some((room_entity, _)) = rooms
+            .iter()
+            .find(|(_, room_parent)| room_parent.0 == room_id)
         else {
             continue;
         };
 
-        if let Some(grid) = room_collider
+        let Some((mut collider, _)) = collision_tiles
+            .iter_mut()
+            .find(|(_, parent)| parent.0 == room_entity)
+        else {
+            continue;
+        };
+
+        if let Some(grid) = collider
             .shapes
             .iter_mut()
             .find_map(|collider| match collider {

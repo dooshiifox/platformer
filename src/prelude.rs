@@ -5,9 +5,9 @@ pub use crate::{
     helper_types::{id::Identifier, version::Version},
     math::Approach,
     physics::{
-        AnyCollider, Circle, Collider, CollisionDirection, DetectionCollision, GlobalPosition,
-        Grid, KillCollision, Line, LinearVelocity, PlayerCollisionEvent, Pos, Position, Rectangle,
-        SolidCollision, SpriteOffset, TileCoords, Tiles, WillCollide,
+        AnyCollider, Circle, Collider, CollisionDirection, Depth, DetectionCollision,
+        GlobalPosition, Grid, KillCollision, Line, LinearVelocity, PlayerCollisionEvent, Pos,
+        Position, Rectangle, SolidCollision, SpriteOffset, TileCoords, Tiles, WillCollide,
     },
     resource,
     state::{EditState, GameState, LevelState, OnEnterEditor, OnExitEditor, OnLevelLoaded, RunIf},

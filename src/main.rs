@@ -3,17 +3,18 @@
 #![feature(gen_blocks)]
 #![feature(nonpoison_rwlock)]
 #![feature(sync_nonpoison)]
+#![feature(nonzero_internals)]
 
-mod debug;
-mod game;
-mod helper_types;
-mod macros;
-mod main_menu;
-mod math;
-mod physics;
-mod prelude;
-mod state;
-mod ui;
+pub mod debug;
+pub mod game;
+pub mod helper_types;
+pub mod macros;
+pub mod main_menu;
+pub mod math;
+pub mod physics;
+pub mod prelude;
+pub mod state;
+pub mod ui;
 
 use crate::prelude::*;
 
@@ -23,20 +24,22 @@ pub const PHYSICS_HZ: f64 = 60.;
 fn main() {
     App::new()
         .add_plugins((
-            DefaultPlugins.set(WindowPlugin {
-                // We want to intercept the exit so that we can save settings.
-                exit_condition: bevy::window::ExitCondition::DontExit,
+            DefaultPlugins
+                .set(WindowPlugin {
+                    // We want to intercept the exit so that we can save settings.
+                    exit_condition: bevy::window::ExitCondition::DontExit,
 
-                primary_window: Some(Window {
-                    title: "platformer".into(),
-                    name: Some("platformer".into()),
-                    position: WindowPosition::Centered(MonitorSelection::Current),
-                    composite_alpha_mode: bevy::window::CompositeAlphaMode::PreMultiplied,
-                    transparent: true,
+                    primary_window: Some(Window {
+                        title: "platformer".into(),
+                        name: Some("platformer".into()),
+                        position: WindowPosition::Centered(MonitorSelection::Current),
+                        composite_alpha_mode: bevy::window::CompositeAlphaMode::PreMultiplied,
+                        transparent: true,
+                        ..default()
+                    }),
                     ..default()
-                }),
-                ..default()
-            }),
+                })
+                .set(ImagePlugin::default_nearest()),
             bevy::settings::SettingsPlugin::new("dev.dooshii.platformer"),
             game::GamePlugin,
             ui::UiPlugin,
