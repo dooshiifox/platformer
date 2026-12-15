@@ -4,10 +4,11 @@ pub mod tileset;
 use std::num::NonZeroU8;
 
 use bevy::{
-    asset::{AssetPath, RenderAssetUsages, embedded_asset, embedded_path},
+    asset::{AssetPath, LoadState, RenderAssetUsages, embedded_asset, embedded_path},
     ecs::system::{SystemParamItem, lifetimeless},
     image::{ImageSampler, ToExtents},
     material::descriptor::BindGroupLayoutDescriptor,
+    platform::collections::HashSet,
     render::{
         material_bind_groups::FallbackBuffer,
         render_asset::RenderAssets,
@@ -64,24 +65,54 @@ pub struct Tilemap {
 impl Tilemap {
     fn update(
         mut commands: Commands,
-        changed: Query<(Entity, &Tilemap, &GlobalPosition), Changed<Tilemap>>,
+        tilemaps: Query<(Entity, Ref<Tilemap>, &GlobalPosition)>,
+        mut prev_loaded_tilesets: Local<HashSet<Handle<Tileset>>>,
         mut images: ResMut<Assets<Image>>,
         mut meshes: ResMut<Assets<Mesh>>,
         tilesets: Res<Assets<Tileset>>,
+        asset_server: Res<AssetServer>,
         mut materials: ResMut<Assets<TilemapMaterial>>,
     ) {
-        for (entity, tilemap, pos) in changed {
-            Self::update_single(
-                commands.reborrow(),
-                entity,
-                tilemap,
-                *pos,
-                &mut images,
-                &mut meshes,
-                &tilesets,
-                &mut materials,
-            );
+        let all_handles = tilemaps
+            .iter()
+            .fold(HashSet::new(), |mut set, (_, tilemap, _)| {
+                for tileset in tilemap.tilesets.values() {
+                    set.insert(tileset.clone());
+                }
+                set
+            });
+        let current_loaded_tilesets = all_handles
+            .into_iter()
+            .filter(|id| matches!(asset_server.get_load_state(id), Some(LoadState::Loaded)))
+            .collect::<HashSet<_>>();
+
+        let changed = prev_loaded_tilesets
+            .symmetric_difference(&current_loaded_tilesets)
+            .collect::<HashSet<_>>();
+
+        for (entity, tilemap, pos) in tilemaps {
+            if tilemap.is_changed()
+                || tilemap
+                    .tilesets
+                    .values()
+                    .any(|handle| changed.contains(handle))
+            {
+                Self::update_single(
+                    commands.reborrow(),
+                    entity,
+                    &tilemap,
+                    *pos,
+                    &mut images,
+                    &mut meshes,
+                    &tilesets,
+                    &mut materials,
+                );
+            }
         }
+        // not sure why i need to be explicit with this??
+        drop(changed);
+
+        *prev_loaded_tilesets = current_loaded_tilesets;
     }
 
     fn update_single(

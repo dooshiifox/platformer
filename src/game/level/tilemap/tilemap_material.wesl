@@ -34,7 +34,12 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         discard;
     }
 
+    let tileset = tilesets[data - 1];
     let tileset_coords = vec2<u32>(floor(local_uv * 8));
-    let pixel = textureLoad(tilesets[data - 1], tileset_coords, 0);
+    let tileset_size = textureDimensions(tileset);
+    if tileset_coords.x < 0 || tileset_coords.y < 0 || tileset_coords.x >= tileset_size.x || tileset_coords.y >= tileset_size.y {
+        return vec4<f32>(1.0, 0.0, 1.0, 1.0);
+    }
+    let pixel = textureLoad(tileset, tileset_coords, 0);
     return vec4<f32>(pixel);
 }
