@@ -61,11 +61,12 @@ pub struct Tilemap {
     /// Whether the edges of the bounding box should act like solid tiles for
     /// the purpose of choosing tiles to render.
     pub outside_is_solid: bool,
+    pub seed: u32,
 }
 impl Tilemap {
     fn update(
         mut commands: Commands,
-        tilemaps: Query<(Entity, Ref<Tilemap>, &GlobalPosition)>,
+        tilemaps: Query<(Entity, Ref<Tilemap>)>,
         mut prev_loaded_tilesets: Local<HashSet<Handle<Tileset>>>,
         mut images: ResMut<Assets<Image>>,
         mut meshes: ResMut<Assets<Mesh>>,
@@ -75,7 +76,7 @@ impl Tilemap {
     ) {
         let all_handles = tilemaps
             .iter()
-            .fold(HashSet::new(), |mut set, (_, tilemap, _)| {
+            .fold(HashSet::new(), |mut set, (_, tilemap)| {
                 for tileset in tilemap.tilesets.values() {
                     set.insert(tileset.clone());
                 }
@@ -90,7 +91,7 @@ impl Tilemap {
             .symmetric_difference(&current_loaded_tilesets)
             .collect::<HashSet<_>>();
 
-        for (entity, tilemap, pos) in tilemaps {
+        for (entity, tilemap) in tilemaps {
             if tilemap.is_changed()
                 || tilemap
                     .tilesets
@@ -101,7 +102,6 @@ impl Tilemap {
                     commands.reborrow(),
                     entity,
                     &tilemap,
-                    *pos,
                     &mut images,
                     &mut meshes,
                     &tilesets,
@@ -119,7 +119,6 @@ impl Tilemap {
         mut commands: Commands,
         entity: Entity,
         tilemap: &Tilemap,
-        position: GlobalPosition,
         images: &mut Assets<Image>,
         meshes: &mut Assets<Mesh>,
         tilesets: &Assets<Tileset>,
@@ -168,7 +167,7 @@ impl Tilemap {
                 .iter()
                 .filter_map(|(idx, handle)| tilesets.get(handle).map(|data| (*idx, data.clone())))
                 .collect(),
-            position: position.as_raw(),
+            seed: tilemap.seed,
             outside_is_solid: if tilemap.outside_is_solid { 1 } else { 0 },
         });
 
@@ -182,7 +181,7 @@ impl Tilemap {
 struct TilemapMaterial {
     tile_data: Handle<Image>,
     tilesets: HashMap<NonZeroU8, Tileset>,
-    position: Vec2,
+    seed: u32,
     outside_is_solid: u32,
 }
 impl AsBindGroup for TilemapMaterial {
@@ -220,11 +219,30 @@ impl AsBindGroup for TilemapMaterial {
         (image_assets, fallback_image): &mut SystemParamItem<'_, '_, Self::Param>,
     ) -> Result<PreparedBindGroup, AsBindGroupError> {
         let fallback = &fallback_image.d2;
-        let mut textures: [&wgpu::TextureView; 255] = [&*fallback.texture_view; 255];
+        let mut textures: [&wgpu::TextureView; 255] = [&*fallback.texture_view; _];
+        let mut tileset_info: Vec<[[u32; 16]; 256]> = vec![];
+        let mut tileset_info_indexes: [u32; 255] = [0xFF; _];
         for i in 1..=255 {
             let Some(tileset) = self.tilesets.get(&NonZeroU8::new(i).unwrap()) else {
                 continue;
             };
+
+            tileset_info.push(
+                tileset
+                    .set
+                    .0
+                    .iter()
+                    .map(|random_tiles| {
+                        let mut set: [u32; 16] = [0xFFFFFFFF; _];
+                        for (i, tile_location) in random_tiles.iter().enumerate() {
+                            set[i] = (tile_location.x as u32) << 8 | (tile_location.y as u32);
+                        }
+                        set
+                    })
+                    .collect_array()
+                    .unwrap(),
+            );
+            tileset_info_indexes[i as usize - 1] = tileset_info.len() as u32 - 1;
             let Some(image) = image_assets.get(&tileset.sprite) else {
                 return Err(AsBindGroupError::RetryNextUpdate);
             };
@@ -235,9 +253,9 @@ impl AsBindGroup for TilemapMaterial {
             .get(&self.tile_data)
             .ok_or(AsBindGroupError::RetryNextUpdate)?;
 
-        let position = {
+        let seed = {
             let mut buffer = StorageBuffer::new(Vec::new());
-            buffer.write(&self.position).unwrap();
+            buffer.write(&self.seed).unwrap();
             render_device.create_buffer_with_data(&BufferInitDescriptor {
                 label: None,
                 usage: BufferUsages::STORAGE,
@@ -253,12 +271,32 @@ impl AsBindGroup for TilemapMaterial {
                 contents: buffer.as_ref(),
             })
         };
+        let tileset_info = {
+            let mut buffer = StorageBuffer::new(Vec::new());
+            buffer.write(&tileset_info).unwrap();
+            render_device.create_buffer_with_data(&BufferInitDescriptor {
+                label: None,
+                usage: BufferUsages::STORAGE,
+                contents: buffer.as_ref(),
+            })
+        };
+        let tileset_info_indexes = {
+            let mut buffer = StorageBuffer::new(Vec::new());
+            buffer.write(&tileset_info_indexes).unwrap();
+            render_device.create_buffer_with_data(&BufferInitDescriptor {
+                label: None,
+                usage: BufferUsages::STORAGE,
+                contents: buffer.as_ref(),
+            })
+        };
 
         let bind_group_entries = BindGroupEntries::with_indices((
             (0, &data_img.texture_view),
-            (1, position.as_entire_binding()),
+            (1, seed.as_entire_binding()),
             (2, outside_is_solid.as_entire_binding()),
             (3, &textures[..]),
+            (4, tileset_info.as_entire_binding()),
+            (5, tileset_info_indexes.as_entire_binding()),
         ));
         let bind_group = render_device.create_bind_group(
             Self::label(),
@@ -268,8 +306,10 @@ impl AsBindGroup for TilemapMaterial {
 
         Ok(PreparedBindGroup {
             bindings: BindingResources(vec![
-                (1, OwnedBindingResource::Buffer(position)),
+                (1, OwnedBindingResource::Buffer(seed)),
                 (2, OwnedBindingResource::Buffer(outside_is_solid)),
+                (4, OwnedBindingResource::Buffer(tileset_info)),
+                (5, OwnedBindingResource::Buffer(tileset_info_indexes)),
             ]),
             bind_group,
         })
@@ -299,7 +339,7 @@ impl AsBindGroup for TilemapMaterial {
                 ty: BindingType::Buffer {
                     ty: BufferBindingType::Storage { read_only: true },
                     has_dynamic_offset: false,
-                    min_binding_size: Some(<Vec2 as ShaderType>::min_size()),
+                    min_binding_size: Some(<u32 as ShaderType>::min_size()),
                 },
                 count: None,
             },
@@ -322,6 +362,26 @@ impl AsBindGroup for TilemapMaterial {
                     multisampled: false,
                 },
                 count: std::num::NonZeroU32::new(255),
+            },
+            BindGroupLayoutEntry {
+                binding: 4,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Buffer {
+                    ty: BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: Some(<Vec<[[u32; 16]; 256]> as ShaderType>::min_size()),
+                },
+                count: None,
+            },
+            BindGroupLayoutEntry {
+                binding: 5,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Buffer {
+                    ty: BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: Some(<[u32; 255] as ShaderType>::min_size()),
+                },
+                count: None,
             },
         ]
     }

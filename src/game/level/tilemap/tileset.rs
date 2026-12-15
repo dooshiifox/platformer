@@ -41,22 +41,7 @@ impl AssetLoader for TilesetLoader {
 }
 
 #[derive(Clone, Debug, PartialEq, Reflect)]
-pub struct TilesetTileData([SmallVec<[U8Vec2; 8]>; 256]);
-impl TilesetTileData {
-    pub fn get_sprite_index_at(
-        &self,
-        surrounding: SurroundingTiles,
-        tile_pos: TileCoords,
-    ) -> U8Vec2 {
-        let possible = &self.0[surrounding.bits() as usize];
-
-        // low quality but fast. since this is only used for graphics i dont
-        // really care about quality.
-        let random_number_from_tile = (tile_pos.x as isize) * 7283 + (tile_pos.y as isize) * 6311;
-        let possible_index = random_number_from_tile.cast_unsigned() % possible.len();
-        possible[possible_index]
-    }
-}
+pub struct TilesetTileData(pub(super) [SmallVec<[U8Vec2; 8]>; 256]);
 impl FromStr for TilesetTileData {
     type Err = TilesetTileDataError;
 

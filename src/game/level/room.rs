@@ -116,6 +116,7 @@ impl Room {
                     tilesets: HashMap::from_iter([(NonZeroU8::new(1).unwrap(), handle)]),
                     size: self.size,
                     outside_is_solid: true,
+                    seed: id,
                 },
                 FgTiles,
                 ChildOf(room_parent),
