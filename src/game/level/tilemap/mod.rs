@@ -7,14 +7,17 @@ use bevy::{
     asset::{AssetPath, RenderAssetUsages, embedded_asset, embedded_path},
     ecs::system::{SystemParamItem, lifetimeless},
     image::{ImageSampler, ToExtents},
+    material::descriptor::BindGroupLayoutDescriptor,
     render::{
+        material_bind_groups::FallbackBuffer,
         render_asset::RenderAssets,
         render_resource::{
-            AsBindGroup, AsBindGroupError, BindGroupBuilder, BindGroupLayout, BindGroupLayoutEntry,
-            BindingType, BufferBindingType, BufferInitDescriptor, BufferUsages, ShaderStages,
-            ShaderType, TextureDataOrder, TextureDescriptor, TextureDimension, TextureFormat,
-            TextureSampleType, TextureUsages, TextureViewDimension, UnpreparedBindingResource,
-            encase::UniformBuffer,
+            AsBindGroup, AsBindGroupError, BindGroupBuilder, BindGroupEntries, BindGroupLayout,
+            BindGroupLayoutEntry, BindingResources, BindingType, BufferBindingType,
+            BufferInitDescriptor, BufferUsages, OwnedBindingResource, PipelineCache,
+            PreparedBindGroup, ShaderStages, ShaderType, TextureDataOrder, TextureDescriptor,
+            TextureDimension, TextureFormat, TextureSampleType, TextureUsages,
+            TextureViewDimension, encase::StorageBuffer,
         },
         renderer::RenderDevice,
         storage::GpuShaderBuffer,
@@ -24,7 +27,7 @@ use bevy::{
     sprite_render::{AlphaMode2d, Material2d, Material2dPlugin},
 };
 
-use crate::prelude::*;
+use crate::{game::level::tilemap::tileset::Tileset, prelude::*};
 
 pub struct TilemapPlugin;
 impl Plugin for TilemapPlugin {
@@ -41,7 +44,7 @@ impl Plugin for TilemapPlugin {
 #[derive(Component, Debug, PartialEq, Reflect, Clone)]
 #[require(Position)]
 pub struct Tilemap {
-    pub tilesets: HashMap<NonZeroU8, Handle<tileset::Tileset>>,
+    pub tilesets: HashMap<NonZeroU8, Handle<Tileset>>,
     /// The tiles present. Note that this is from the bottom left to the
     /// top right, ie
     /// ```text
@@ -64,6 +67,7 @@ impl Tilemap {
         changed: Query<(Entity, &Tilemap, &GlobalPosition), Changed<Tilemap>>,
         mut images: ResMut<Assets<Image>>,
         mut meshes: ResMut<Assets<Mesh>>,
+        tilesets: Res<Assets<Tileset>>,
         mut materials: ResMut<Assets<TilemapMaterial>>,
     ) {
         for (entity, tilemap, pos) in changed {
@@ -74,6 +78,7 @@ impl Tilemap {
                 *pos,
                 &mut images,
                 &mut meshes,
+                &tilesets,
                 &mut materials,
             );
         }
@@ -86,6 +91,7 @@ impl Tilemap {
         position: GlobalPosition,
         images: &mut Assets<Image>,
         meshes: &mut Assets<Mesh>,
+        tilesets: &Assets<Tileset>,
         materials: &mut Assets<TilemapMaterial>,
     ) {
         let expected_tile_data_length = tilemap.size.element_product() as usize;
@@ -126,7 +132,11 @@ impl Tilemap {
 
         let material = materials.add(TilemapMaterial {
             tile_data,
-            tilesets: tilemap.tilesets.clone(),
+            tilesets: tilemap
+                .tilesets
+                .iter()
+                .filter_map(|(idx, handle)| tilesets.get(handle).map(|data| (*idx, data.clone())))
+                .collect(),
             position: position.as_raw(),
             outside_is_solid: if tilemap.outside_is_solid { 1 } else { 0 },
         });
@@ -140,7 +150,7 @@ impl Tilemap {
 #[derive(Asset, TypePath, Debug, Clone)]
 struct TilemapMaterial {
     tile_data: Handle<Image>,
-    tilesets: HashMap<NonZeroU8, Handle<tileset::Tileset>>,
+    tilesets: HashMap<NonZeroU8, Tileset>,
     position: Vec2,
     outside_is_solid: u32,
 }
@@ -150,7 +160,6 @@ impl AsBindGroup for TilemapMaterial {
     type Param = (
         lifetimeless::SRes<RenderAssets<GpuImage>>,
         lifetimeless::SRes<FallbackImage>,
-        lifetimeless::SRes<RenderAssets<GpuShaderBuffer>>,
     );
 
     fn label() -> &'static str {
@@ -161,68 +170,78 @@ impl AsBindGroup for TilemapMaterial {
 
     fn build_bind_group(
         &self,
-        _layout: &BindGroupLayout,
-        render_device: &RenderDevice,
-        (images, fallback_image, _storage_buffers): &mut SystemParamItem<'_, '_, Self::Param>,
-        _force_no_bindless: bool,
-        output: &mut BindGroupBuilder,
+        _: &BindGroupLayout,
+        _: &RenderDevice,
+        _: &mut SystemParamItem<'_, '_, Self::Param>,
+        _: bool,
+        _: &mut BindGroupBuilder,
     ) -> Result<(), AsBindGroupError> {
-        output.binding_resources.push((
-            0,
-            UnpreparedBindingResource::TextureView(TextureViewDimension::D2, {
-                let handle: Option<&Handle<Image>> = (&self.tile_data).into();
-                if let Some(handle) = handle {
-                    images
-                        .get(handle)
-                        .ok_or(AsBindGroupError::RetryNextUpdate)?
-                        .texture_view
-                        .clone()
-                } else {
-                    match TextureViewDimension::D2 {
-                        TextureViewDimension::D1 => &fallback_image.d1,
-                        TextureViewDimension::D2 => &fallback_image.d2,
-                        TextureViewDimension::D2Array => &fallback_image.d2_array,
-                        TextureViewDimension::Cube => &fallback_image.cube,
-                        TextureViewDimension::CubeArray => &fallback_image.cube_array,
-                        TextureViewDimension::D3 => &fallback_image.d3,
-                    }
-                    .texture_view
-                    .clone()
-                }
-            }),
-        ));
+        Err(AsBindGroupError::CreateBindGroupDirectly)
+    }
 
-        output.binding_resources.push({
-            let mut buffer = UniformBuffer::new(Vec::new());
+    fn as_bind_group(
+        &self,
+        layout_descriptor: &BindGroupLayoutDescriptor,
+        render_device: &RenderDevice,
+        pipeline_cache: &PipelineCache,
+        _fallback_buffer: &FallbackBuffer,
+        _shader_buffer_assets: &RenderAssets<GpuShaderBuffer>,
+        (image_assets, fallback_image): &mut SystemParamItem<'_, '_, Self::Param>,
+    ) -> Result<PreparedBindGroup, AsBindGroupError> {
+        let fallback = &fallback_image.d2;
+        let mut textures: [&wgpu::TextureView; 255] = [&*fallback.texture_view; 255];
+        for i in 1..=255 {
+            let Some(tileset) = self.tilesets.get(&NonZeroU8::new(i).unwrap()) else {
+                continue;
+            };
+            let Some(image) = image_assets.get(&tileset.sprite) else {
+                return Err(AsBindGroupError::RetryNextUpdate);
+            };
+            textures[i as usize - 1] = &*image.texture_view;
+        }
+
+        let data_img = image_assets
+            .get(&self.tile_data)
+            .ok_or(AsBindGroupError::RetryNextUpdate)?;
+
+        let position = {
+            let mut buffer = StorageBuffer::new(Vec::new());
             buffer.write(&self.position).unwrap();
-            (
-                1,
-                UnpreparedBindingResource::Buffer(render_device.create_buffer_with_data(
-                    &BufferInitDescriptor {
-                        label: None,
-                        usage: BufferUsages::UNIFORM,
-                        contents: buffer.as_ref(),
-                    },
-                )),
-            )
-        });
-
-        output.binding_resources.push({
-            let mut buffer = UniformBuffer::new(Vec::new());
+            render_device.create_buffer_with_data(&BufferInitDescriptor {
+                label: None,
+                usage: BufferUsages::STORAGE,
+                contents: buffer.as_ref(),
+            })
+        };
+        let outside_is_solid = {
+            let mut buffer = StorageBuffer::new(Vec::new());
             buffer.write(&self.outside_is_solid).unwrap();
-            (
-                2,
-                UnpreparedBindingResource::Buffer(render_device.create_buffer_with_data(
-                    &BufferInitDescriptor {
-                        label: None,
-                        usage: BufferUsages::UNIFORM,
-                        contents: buffer.as_ref(),
-                    },
-                )),
-            )
-        });
+            render_device.create_buffer_with_data(&BufferInitDescriptor {
+                label: None,
+                usage: BufferUsages::STORAGE,
+                contents: buffer.as_ref(),
+            })
+        };
 
-        Ok(())
+        let bind_group_entries = BindGroupEntries::with_indices((
+            (0, &data_img.texture_view),
+            (1, position.as_entire_binding()),
+            (2, outside_is_solid.as_entire_binding()),
+            (3, &textures[..]),
+        ));
+        let bind_group = render_device.create_bind_group(
+            Self::label(),
+            &pipeline_cache.get_bind_group_layout(layout_descriptor),
+            &bind_group_entries,
+        );
+
+        Ok(PreparedBindGroup {
+            bindings: BindingResources(vec![
+                (1, OwnedBindingResource::Buffer(position)),
+                (2, OwnedBindingResource::Buffer(outside_is_solid)),
+            ]),
+            bind_group,
+        })
     }
 
     fn bind_group_layout_entries(
@@ -235,7 +254,7 @@ impl AsBindGroup for TilemapMaterial {
         vec![
             BindGroupLayoutEntry {
                 binding: 0,
-                visibility: ShaderStages::VERTEX | ShaderStages::FRAGMENT,
+                visibility: ShaderStages::FRAGMENT,
                 ty: BindingType::Texture {
                     multisampled: false,
                     sample_type: TextureSampleType::Uint,
@@ -245,9 +264,9 @@ impl AsBindGroup for TilemapMaterial {
             },
             BindGroupLayoutEntry {
                 binding: 1,
-                visibility: ShaderStages::FRAGMENT | ShaderStages::VERTEX | ShaderStages::COMPUTE,
+                visibility: ShaderStages::FRAGMENT,
                 ty: BindingType::Buffer {
-                    ty: BufferBindingType::Uniform,
+                    ty: BufferBindingType::Storage { read_only: true },
                     has_dynamic_offset: false,
                     min_binding_size: Some(<Vec2 as ShaderType>::min_size()),
                 },
@@ -255,13 +274,23 @@ impl AsBindGroup for TilemapMaterial {
             },
             BindGroupLayoutEntry {
                 binding: 2,
-                visibility: ShaderStages::FRAGMENT | ShaderStages::VERTEX | ShaderStages::COMPUTE,
+                visibility: ShaderStages::FRAGMENT,
                 ty: BindingType::Buffer {
-                    ty: BufferBindingType::Uniform,
+                    ty: BufferBindingType::Storage { read_only: true },
                     has_dynamic_offset: false,
                     min_binding_size: Some(<u32 as ShaderType>::min_size()),
                 },
                 count: None,
+            },
+            BindGroupLayoutEntry {
+                binding: 3,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Texture {
+                    sample_type: TextureSampleType::Float { filterable: true },
+                    view_dimension: TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: std::num::NonZeroU32::new(255),
             },
         ]
     }

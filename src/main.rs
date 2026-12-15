@@ -1,5 +1,10 @@
 #![allow(clippy::type_complexity, reason = "bevy queries get big")]
+#![allow(clippy::too_many_arguments, reason = "bevy functions also get big")]
 #![allow(async_fn_in_trait, reason = "allowed if in your own code only")]
+#![allow(
+    internal_features,
+    reason = "its fine if we need to update the code, its not a library"
+)]
 #![feature(gen_blocks)]
 #![feature(nonpoison_rwlock)]
 #![feature(sync_nonpoison)]

@@ -1,7 +1,7 @@
 pub mod picking;
 
 use crate::{
-    game::level::{LevelParent, RoomParent, room::FgTiles},
+    game::level::{LevelParent, RoomParent, room::FgTiles, tilemap::Tilemap},
     prelude::*,
 };
 
@@ -230,7 +230,7 @@ fn place_blocks(
     mut levels: ResMut<Assets<Level>>,
     level: Single<&LevelParent>,
     rooms: Query<(Entity, &RoomParent)>,
-    mut collision_tiles: Query<(&mut Collider, &ChildOf), With<FgTiles>>,
+    mut collision_tiles: Query<(&mut Collider, &ChildOf, &mut Tilemap), With<FgTiles>>,
 ) {
     // my ide cant infer this type for some reason
     let Some(mut level): Option<bevy::asset::AssetMut<'_, Level>> = levels.get_mut(&level.0) else {
@@ -256,13 +256,14 @@ fn place_blocks(
             continue;
         };
 
-        let Some((mut collider, _)) = collision_tiles
+        let Some((mut collider, _, mut tilemap)) = collision_tiles
             .iter_mut()
-            .find(|(_, parent)| parent.0 == room_entity)
+            .find(|(_, parent, _)| parent.0 == room_entity)
         else {
             continue;
         };
 
+        tilemap.blocks = room.blocks.clone();
         if let Some(grid) = collider
             .shapes
             .iter_mut()

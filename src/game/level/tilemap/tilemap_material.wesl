@@ -12,11 +12,13 @@ import bevy_sprite_render::mesh2d::{
     vertex_output::VertexOutput,
 };
 
+enable wgpu_binding_array;
+
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var tile_data: texture_2d<u32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(1) var<uniform> position: vec2<f32>;
-@group(constants::MATERIAL_BIND_GROUP) @binding(2) var<uniform> outside_is_solid: u32;
-// @group(constants::MATERIAL_BIND_GROUP) @binding(3) var<storage> tileset: array<array<u32>, 255>;
-// @group(constants::MATERIAL_BIND_GROUP) @binding(4) var<storage> tileset_info: array<u32, 255>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(1) var<storage> position: vec2<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(2) var<storage> outside_is_solid: u32;
+@group(constants::MATERIAL_BIND_GROUP) @binding(3) var tilesets: binding_array<texture_2d<f32>, 255>;
+// @group(constants::MATERIAL_BIND_GROUP) @binding(5) var<storage> tileset_info: array<array<array<u32>, 256>, 255>;
 
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
@@ -28,5 +30,11 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     tile_coord.y = tilemap_size.y - 1 - tile_coord.y;
     let data = textureLoad(tile_data, tile_coord, 0).r;
 
-    return vec4(1.0, 1.0, 0.0, f32(data));
+    if data == 0 {
+        discard;
+    }
+
+    let tileset_coords = vec2<u32>(floor(local_uv * 8));
+    let pixel = textureLoad(tilesets[data - 1], tileset_coords, 0);
+    return vec4<f32>(pixel);
 }

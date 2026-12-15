@@ -8,8 +8,8 @@ use crate::prelude::*;
 
 #[derive(Asset, Clone, Debug, PartialEq, Reflect)]
 pub struct Tileset {
-    sprite: Handle<Image>,
-    set: TilesetTileData,
+    pub sprite: Handle<Image>,
+    pub set: TilesetTileData,
 }
 
 #[derive(Reflect, PartialEq, Eq, Debug, Hash, Clone, Copy, Default)]
@@ -34,7 +34,7 @@ impl AssetLoader for TilesetLoader {
             let image_path = load_context.path().path().with_extension("png");
             Ok(Tileset {
                 set: TilesetTileData::from_str(&str)?,
-                sprite: load_context.load(image_path),
+                sprite: load_context.load_builder().load(image_path),
             })
         })
     }
