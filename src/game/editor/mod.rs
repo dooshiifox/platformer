@@ -113,10 +113,11 @@ fn spawn_ghost_block(
     mut materials: ResMut<Assets<ColorMaterial>>,
 ) {
     let mesh = meshes.add(bevy::prelude::Rectangle::new(TILE_SIZE_F, TILE_SIZE_F));
-    let material = materials.add(Color::srgba(1., 1., 1., 0.3));
+    let material = materials.add(Color::srgba(1., 1., 1., 0.1));
 
     commands.spawn((
         Position::new(event.hit.position.unwrap_or_default().xy()).tile_aligned(),
+        Depth::FgTileGhostBlock,
         Mesh2d(mesh),
         MeshMaterial2d::<ColorMaterial>(material),
         EditorGhostBlock,
