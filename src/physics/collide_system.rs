@@ -176,7 +176,11 @@ impl<'a> CollisionChecker<'a> {
                     }
                 }
 
-                if target.clone().to_pixel_i32().x == pos.clone().to_pixel_i32().x {
+                // because Floats(tm), sometimes this messes up and skips a number
+                // (somehow) and would otherwise cause an infinite loop. So check for
+                // difference instead of equality.
+                let difference = pos.clone().to_pixel_i32().x - target.clone().to_pixel_i32().x;
+                if difference * distance.signum() as i32 >= 0 {
                     *pos = target;
                     return;
                 }
@@ -217,7 +221,11 @@ impl<'a> CollisionChecker<'a> {
                     }
                 }
 
-                if target.clone().to_pixel_i32().y == pos.clone().to_pixel_i32().y {
+                // because Floats(tm), sometimes this messes up and skips a number
+                // (somehow) and would otherwise cause an infinite loop. So check for
+                // difference instead of equality.
+                let difference = pos.clone().to_pixel_i32().y - target.clone().to_pixel_i32().y;
+                if difference * distance.signum() as i32 >= 0 {
                     *pos = target;
                     return;
                 }
