@@ -64,7 +64,7 @@ pub struct Tilemap {
     pub seed: u32,
 }
 impl Tilemap {
-    fn update(
+    pub fn update(
         mut commands: Commands,
         tilemaps: Query<(Entity, Ref<Tilemap>)>,
         mut prev_loaded_tilesets: Local<HashSet<Handle<Tileset>>>,
@@ -178,7 +178,7 @@ impl Tilemap {
 }
 
 #[derive(Asset, TypePath, Debug, Clone)]
-struct TilemapMaterial {
+pub struct TilemapMaterial {
     tile_data: Handle<Image>,
     tilesets: HashMap<NonZeroU8, Tileset>,
     seed: u32,

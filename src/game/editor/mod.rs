@@ -16,7 +16,7 @@ impl Plugin for EditorPlugin {
                         .run_in_level()
                         .after(super::level::progress_from_loading),
                     show_grid.run_in_editor().after(toggle_editor),
-                    place_blocks,
+                    place_blocks.before(Tilemap::update),
                 ),
             )
             .add_systems(
