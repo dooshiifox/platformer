@@ -264,6 +264,7 @@ pub enum Depth {
     BgTile = -10,
     FgTile = 10,
     FgTileGhostBlock = 11,
+    EditorGrid = 12,
     Player = 20,
     Entity = 30,
 }

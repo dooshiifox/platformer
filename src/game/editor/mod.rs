@@ -1,3 +1,4 @@
+pub mod grid;
 pub mod picking;
 
 use crate::{
@@ -15,7 +16,6 @@ impl Plugin for EditorPlugin {
                     toggle_editor
                         .run_in_level()
                         .after(super::level::progress_from_loading),
-                    show_grid.run_in_editor().after(toggle_editor),
                     place_blocks.before(Tilemap::update),
                 ),
             )
@@ -24,8 +24,7 @@ impl Plugin for EditorPlugin {
                 (add_level_observers, EditorPickable::on_enter_editor),
             )
             .add_systems(OnExitEditor, EditorPickable::on_leave_editor)
-            // .add_systems(OnExitEditor, cleanup_ghost_blocks)
-            .add_plugins(picking::RegionPickingPlugin)
+            .add_plugins((picking::RegionPickingPlugin, grid::EditorGridPlugin))
             .add_observer(stop_placing_blocks.run_in_editor());
     }
 }
@@ -44,16 +43,6 @@ fn toggle_editor(
     } else if cur_state.get() == &LevelState::Playing {
         next_state.set(LevelState::Editing);
     }
-}
-
-fn show_grid(mut gizmos: Gizmos, camera: Single<&GlobalTransform, With<Camera>>) {
-    gizmos.grid_2d(
-        vec2(TILE_SIZE_F / 2., TILE_SIZE_F / 2.)
-            + (camera.translation().xy() / TILE_SIZE_F).round() * TILE_SIZE_F,
-        uvec2(60, 40),
-        vec2(TILE_SIZE_F, TILE_SIZE_F),
-        Color::BLACK,
-    );
 }
 
 component!(
