@@ -1,30 +1,23 @@
 pub mod format;
+pub mod metadata;
 pub mod room;
 pub mod tilemap;
 
-use std::{any::TypeId, path::Path};
+use bevy::asset::{AssetLoader, AssetPath, AsyncWriteExt, saver::AssetSaver};
 
-use bevy::asset::{
-    AssetLoader, AssetPath, AsyncWriteExt, io::embedded::GetAssetServer, saver::AssetSaver,
-};
-
-use crate::{game::level::format::IdMap, prelude::*};
+use crate::prelude::*;
 
 pub struct LevelPlugin;
 impl Plugin for LevelPlugin {
     fn build(&self, app: &mut App) {
-        app.init_asset::<LevelMetadata>()
-            .register_asset_loader(LevelMetadataLoader)
-            .init_asset::<Level>()
+        app.init_asset::<Level>()
             .register_asset_loader(LevelLoader)
-            .add_plugins(tilemap::TilemapPlugin)
+            .add_plugins((tilemap::TilemapPlugin, metadata::LevelMetadataPlugin))
             .add_systems(
                 Update,
                 progress_from_loading.run_if(in_state(LevelState::Loading)),
             )
             .add_systems(OnLevelLoaded, spawn_level);
-        let available_levels = AvailableLevels::init(app.get_asset_server());
-        app.insert_resource(available_levels);
     }
 }
 
@@ -50,37 +43,9 @@ pub fn progress_from_loading(
     level_state.set(LevelState::Playing);
 }
 
-#[derive(PartialEq, Debug, Reflect, Asset, Clone, InspectorOptions)]
-pub struct LevelMetadata {
-    pub format: u32,
-    pub id: Identifier,
-    pub name: Arc<str>,
-    pub author: Arc<str>,
-    #[reflect(ignore)]
-    pub version: Version,
-    pub extra: IdMap,
-}
-
-#[derive(Reflect, PartialEq, Eq, Debug, Hash, Clone, Copy, Default)]
-pub struct LevelMetadataLoader;
-impl AssetLoader for LevelMetadataLoader {
-    type Asset = LevelMetadata;
-    type Settings = ();
-    type Error = format::ParseLevelError;
-
-    fn load(
-        &self,
-        reader: &mut dyn bevy::asset::io::Reader,
-        _settings: &Self::Settings,
-        _load_context: &mut bevy::asset::LoadContext,
-    ) -> impl bevy::tasks::ConditionalSendFuture<Output = Result<Self::Asset, Self::Error>> {
-        Box::pin(async move { LevelMetadata::from_reader(reader).await })
-    }
-}
-
 #[derive(PartialEq, Debug, Reflect, Asset, Clone)]
 pub struct Level {
-    pub metadata: LevelMetadata,
+    pub metadata: metadata::LevelMetadata,
 
     pub rooms: HashMap<u32, room::Room>,
 }
@@ -137,42 +102,6 @@ impl AssetSaver for LevelSaver {
             writer.write_all(&asset.to_bytes()).await?;
             Ok(())
         })
-    }
-}
-
-#[derive(Resource, PartialEq, Clone, Debug, Default, Reflect, InspectorOptions)]
-#[reflect(ReflectInspectorOptions)]
-pub struct AvailableLevels {
-    pub levels: HashMap<AssetPath<'static>, Handle<LevelMetadata>>,
-}
-impl AvailableLevels {
-    fn init(asset_server: &AssetServer) -> Self {
-        let mut this = Self::default();
-        for file in Path::new("assets").read_dir().expect("no assets folder") {
-            let Ok(file) = file else {
-                continue;
-            };
-
-            if file.path().extension().is_some_and(|x| x == "level") {
-                let pathbuf = AssetPath::from_path_buf(file.path().trim_prefix("assets").into());
-                this.levels
-                    .insert(pathbuf.clone(), asset_server.load(pathbuf));
-            }
-        }
-        this
-    }
-
-    pub fn get<'m>(
-        &self,
-        metadata: &'m Assets<LevelMetadata>,
-        id: &Identifier,
-    ) -> Option<(AssetPath<'static>, Handle<LevelMetadata>, &'m LevelMetadata)> {
-        self.levels
-            .iter()
-            .flat_map(|(path, handle)| -> Option<(AssetPath<'static>, Handle<LevelMetadata>, &LevelMetadata)> {
-                metadata.get(handle).map(|meta| (path.clone(), handle.clone(), meta))
-            })
-            .find(|(_, _, meta)| &meta.id == id)
     }
 }
 

@@ -8,11 +8,12 @@ pub use parse_value::{IdMap, Value};
 
 use crate::{
     game::level::{
-        Level, LevelMetadata,
+        Level,
         format::{
             parse_value::GetError,
             parser::{ExpectBytesError, ParseFromStringError, Parser, ReadValueError},
         },
+        metadata::LevelMetadata,
     },
     prelude::*,
 };

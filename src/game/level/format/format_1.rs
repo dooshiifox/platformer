@@ -1,7 +1,8 @@
 use crate::{
     game::level::{
-        Level, LevelMetadata,
+        Level,
         format::{IdMap, ParseLevelError, Value, parse_value::ByteReadWrite, parser::Parser},
+        metadata::LevelMetadata,
         room::{Room, RoomEntity},
     },
     prelude::*,

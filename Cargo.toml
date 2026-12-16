@@ -26,6 +26,7 @@ itertools = "0.15.0"
 semver = "1.0.28"
 radsort = "0.1.1"
 wgpu = "30.0.2"
+crossbeam = "0.8.5"
 
 # Enable a small amount of optimization in the dev profile.
 [profile.dev]

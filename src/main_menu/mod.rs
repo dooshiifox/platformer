@@ -1,7 +1,6 @@
 use std::{io::Write, num::NonZeroU8};
 
 use bevy::{
-    asset::AssetPath,
     color::palettes::css::{BLACK, WHITE_SMOKE},
     picking::hover::Hovered,
     ui_widgets::{Activate, Button, observe},
@@ -9,8 +8,9 @@ use bevy::{
 
 use crate::{
     game::level::{
-        AvailableLevels, Level, LevelMetadata,
+        Level,
         format::Value,
+        metadata::{AvailableLevels, LevelMetadata, LevelMetadataMessage},
         room::{Room, RoomEntity},
     },
     prelude::*,
@@ -24,9 +24,7 @@ impl Plugin for MainMenuPlugin {
             .add_systems(OnEnter(GameState::MainMenu), spawn_menu)
             .add_systems(
                 Update,
-                (((update_buttons, spawn_buttons).chain(), play), load_level)
-                    .chain()
-                    .run_in_menu(),
+                ((spawn_buttons, play), load_level).chain().run_in_menu(),
             );
     }
 }
@@ -150,47 +148,11 @@ pub fn spawn_menu(mut commands: Commands, fonts: Res<TextFonts>) {
 #[derive(Clone, PartialEq, Eq, Message, Reflect, Debug)]
 struct LoadLevelMessage(Identifier);
 
-#[derive(Clone, PartialEq, Eq, Message, Reflect, Debug)]
-enum LevelMetadataMessage {
-    New(Identifier),
-    Change(Identifier),
-}
-
-fn update_buttons(
-    mut level_metadata_msg: MessageWriter<LevelMetadataMessage>,
-    level_list: Res<AvailableLevels>,
-    levels: Res<Assets<LevelMetadata>>,
-    mut previous_buttons: Local<HashMap<AssetPath<'static>, LevelMetadata>>,
-) {
-    for (path, metadata) in &level_list.levels {
-        let Some(metadata) = levels.get(metadata) else {
-            continue;
-        };
-
-        let Some(data) = previous_buttons.get_mut(path) else {
-            // didnt exist last frame
-            previous_buttons.insert(path.clone(), metadata.clone());
-            level_metadata_msg.write(LevelMetadataMessage::New(metadata.id.clone()));
-            continue;
-        };
-
-        // data differs from last frame
-        if data != metadata {
-            *data = metadata.clone();
-            level_metadata_msg.write(LevelMetadataMessage::Change(metadata.id.clone()));
-            continue;
-        }
-
-        // same as last frame -- do nothing.
-    }
-}
-
 fn spawn_buttons(
     mut commands: Commands,
     mut level_metadata_msg: MessageReader<LevelMetadataMessage>,
     list_of_levels: Query<Entity, With<ListOfLevels>>,
     level_list: Res<AvailableLevels>,
-    levels: Res<Assets<LevelMetadata>>,
     fonts: Res<TextFonts>,
 ) {
     let Some(spawn_on_entity) = list_of_levels.iter().next() else {
@@ -201,7 +163,7 @@ fn spawn_buttons(
     for msg in level_metadata_msg.read() {
         match msg {
             LevelMetadataMessage::New(identifier) => {
-                let Some((_, _, metadata)) = level_list.get(&levels, identifier) else {
+                let Some((_, metadata)) = level_list.get(identifier) else {
                     continue;
                 };
 
@@ -257,8 +219,11 @@ fn spawn_buttons(
                     ],
                 ));
             }
-            LevelMetadataMessage::Change(identifier) => {
+            LevelMetadataMessage::Changed(identifier) => {
                 info!("change to {identifier}. this is not yet done");
+            }
+            LevelMetadataMessage::Removed(identifier) => {
+                info!("removed {identifier}. this is not yet done");
             }
         }
     }
@@ -274,11 +239,10 @@ fn load_level(
     mut msgs: MessageReader<LoadLevelMessage>,
     mut next_state: ResMut<NextState<GameState>>,
     level_list: Res<AvailableLevels>,
-    levels: Res<Assets<LevelMetadata>>,
     asset_server: Res<AssetServer>,
 ) {
     for msg in msgs.read() {
-        let Some((path, _, _)) = level_list.get(&levels, &msg.0) else {
+        let Some(path) = level_list.get_path(&msg.0) else {
             warn!("tried to load invalid level {}", msg.0);
             continue;
         };
