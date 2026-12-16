@@ -2,9 +2,11 @@ pub mod format;
 pub mod room;
 pub mod tilemap;
 
-use std::path::Path;
+use std::{any::TypeId, path::Path};
 
-use bevy::asset::{AssetLoader, AssetPath, io::embedded::GetAssetServer};
+use bevy::asset::{
+    AssetLoader, AssetPath, AsyncWriteExt, io::embedded::GetAssetServer, saver::AssetSaver,
+};
 
 use crate::{game::level::format::IdMap, prelude::*};
 
@@ -112,6 +114,29 @@ impl AssetLoader for LevelLoader {
         _load_context: &mut bevy::asset::LoadContext,
     ) -> impl bevy::tasks::ConditionalSendFuture<Output = Result<Self::Asset, Self::Error>> {
         Box::pin(async move { Level::from_reader(reader).await })
+    }
+}
+#[derive(Reflect, PartialEq, Eq, Debug, Hash, Clone, Copy, Default)]
+pub struct LevelSaver;
+impl AssetSaver for LevelSaver {
+    type Asset = Level;
+    type Settings = ();
+    type OutputLoader = LevelLoader;
+    type Error = std::io::Error;
+
+    fn save(
+        &self,
+        writer: &mut bevy::asset::io::Writer,
+        asset: bevy::asset::saver::SavedAsset<'_, '_, Self::Asset>,
+        _settings: &Self::Settings,
+        _asset_path: AssetPath<'_>,
+    ) -> impl bevy::tasks::ConditionalSendFuture<
+        Output = Result<<Self::OutputLoader as AssetLoader>::Settings, Self::Error>,
+    > {
+        Box::pin(async move {
+            writer.write_all(&asset.to_bytes()).await?;
+            Ok(())
+        })
     }
 }
 

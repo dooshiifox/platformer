@@ -2,6 +2,7 @@ pub mod camera;
 pub mod grid;
 pub mod picking;
 pub mod place_blocks;
+pub mod save;
 
 use crate::{
     game::level::{LevelParent, tilemap::Tilemap},
@@ -26,7 +27,11 @@ impl Plugin for EditorPlugin {
                 (add_level_observers, EditorPickable::on_enter_editor),
             )
             .add_systems(OnExitEditor, EditorPickable::on_leave_editor)
-            .add_plugins((picking::RegionPickingPlugin, grid::EditorGridPlugin))
+            .add_plugins((
+                picking::RegionPickingPlugin,
+                grid::EditorGridPlugin,
+                save::SavePlugin,
+            ))
             .add_observer(place_blocks::stop_placing_blocks.run_in_editor())
             .add_observer(camera::stop_panning.run_in_editor());
     }
