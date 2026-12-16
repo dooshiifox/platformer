@@ -42,6 +42,7 @@ pub enum EditState {
     #[default]
     Neutral,
     PlacingBlocks(u8),
+    Panning,
 }
 
 pub const OnLevelLoaded: OnTransition<LevelState> = OnTransition {

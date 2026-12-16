@@ -44,8 +44,7 @@ pub fn setup_camera(
         Transform::default(),
         Visibility::default(),
         children![
-            Camera2d,
-            UiPickingCamera,
+            (Camera2d, UiPickingCamera),
             // Left border
             (
                 Name::new("left border"),
