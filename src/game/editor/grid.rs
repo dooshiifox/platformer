@@ -45,7 +45,6 @@ pub fn spawn_grid(
         .world_to_viewport(camera.0, vec3(1., 1., 0.))
         .unwrap();
     let scale = (one_one_in_viewport - zero_zero_in_viewport).abs();
-    info!(?scale);
     let material = materials.add(GridMaterial { scale });
 
     commands.spawn((
