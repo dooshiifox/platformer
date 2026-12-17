@@ -83,7 +83,11 @@ fn zoom_camera(event: On<PointerScroll>, mut zoom: ResMut<crate::ui::Zoom>) {
         bevy::input::mouse::MouseScrollUnit::Pixel => 1.01,
     };
 
-    zoom.0 *= base.powf(-event.y);
+    let target = zoom.0 * base.powf(-event.y);
+    if target < 0.2 || target > 25. {
+        return;
+    }
+    zoom.0 = target;
 }
 
 fn viewport_distance_to_worldspace_distance(

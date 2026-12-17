@@ -16,6 +16,10 @@ fn get_distance_from_edge(in: VertexOutput, viewport_pixels_offset: vec2<f32>) -
 
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
+    if viewport_pixels_per_position_unit.x < 1. || viewport_pixels_per_position_unit.y < 1. {
+        discard;
+    }
+
     let this_distance = get_distance_from_edge(in, vec2(0., 0.));
 
     let right_distance = get_distance_from_edge(in, vec2(-1., 0.));
@@ -24,5 +28,11 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     if this_distance.x > right_distance.x && this_distance.y > bottom_distance.y {
         discard;
     }
-    return vec4<f32>(0., 0., 0., 0.7);
+
+    var opacity = 0.7;
+    if viewport_pixels_per_position_unit.x < 2. || viewport_pixels_per_position_unit.y < 2. {
+        opacity = 0.4;
+    }
+
+    return vec4<f32>(0., 0., 0., opacity);
 }
