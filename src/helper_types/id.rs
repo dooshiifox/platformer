@@ -64,6 +64,13 @@ impl Identifier {
     pub const fn const_vanilla(path: &'static str) -> Self {
         Self::const_new(DEFAULT_NAMESPACE, path)
     }
+
+    pub fn namespace(&self) -> &str {
+        &self.namespace
+    }
+    pub fn path(&self) -> &str {
+        &self.path
+    }
 }
 impl Display for Identifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

@@ -53,7 +53,10 @@ pub fn spawn_menu(mut commands: Commands, fonts: Res<TextFonts>) {
             .insert(Identifier::const_new("mod", "id"), Value::F32(0.78));
         let mut room = Room {
             name: Arc::from("test room"),
-            tiles: HashMap::from_iter([(NonZeroU8::new(1).unwrap(), ":debug".parse().unwrap())]),
+            tiles: HashMap::from_iter([
+                (NonZeroU8::new(1).unwrap(), ":debug".parse().unwrap()),
+                (NonZeroU8::new(2).unwrap(), ":rock".parse().unwrap()),
+            ]),
             #[rustfmt::skip]
             blocks: Arc::from([
                 // BOTTOM OF THE LEVEL

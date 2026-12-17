@@ -66,7 +66,7 @@ pub fn start_placing_blocks(
         return;
     };
     let is_air = room.get(pos.to_tile_coords()) == 0;
-    let tile_to_place = if is_air { 1 } else { 0 };
+    let tile_to_place = if is_air { 2 } else { 0 };
     writer.write(PlaceBlockMessage {
         pos: pos.to_tile_coords(),
         block: tile_to_place,

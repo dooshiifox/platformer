@@ -107,13 +107,21 @@ impl Room {
                 Position::from_tile_coords(self.bottom_left),
             ))
             .id();
+
         let tilesets = world.resource::<AssetServer>();
-        let handle = tilesets.load::<Tileset>("debug.tileset");
+        let mut room_tilesets = HashMap::new();
+        for (number, identifier) in &self.tiles {
+            // TODO: support real identifiers
+            let path = format!("{}.tileset", identifier.path());
+            let handle = tilesets.load::<Tileset>(path);
+            room_tilesets.insert(*number, handle);
+        }
+
         let fg_tiles = world
             .spawn((
                 Tilemap {
                     blocks: self.blocks.clone(),
-                    tilesets: HashMap::from_iter([(NonZeroU8::new(1).unwrap(), handle)]),
+                    tilesets: room_tilesets,
                     size: self.size,
                     outside_is_solid: true,
                     seed: id,
