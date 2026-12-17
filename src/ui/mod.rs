@@ -11,11 +11,14 @@ pub struct UiPlugin;
 impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
         let text_fonts = TextFonts::init(app.get_asset_server());
-        app.add_systems(Startup, setup_camera)
+        app.insert_resource(Zoom(1.0))
+            .add_systems(Startup, setup_camera)
             .add_systems(
                 PostUpdate,
-                (update_camera_and_ui, update_camera_zoom)
-                    .run_in_level_physics()
+                (
+                    update_camera_and_ui.run_in_level_physics(),
+                    update_camera_zoom,
+                )
                     .chain()
                     .before(TransformSystems::Propagate),
             )
@@ -23,6 +26,14 @@ impl Plugin for UiPlugin {
             .insert_resource(text_fonts);
     }
 }
+
+resource!(
+    /// The main zoom level of the game.
+    /// - `< 1.0` zooms in the camera, making objects larger
+    /// - `1.0` is the base zoom level.
+    /// - `> 1.0` zooms out the camera, making objects smaller
+    pub struct Zoom(pub f32);
+);
 
 component!(
     /// A single wrapper for all UI in the game.
@@ -94,7 +105,13 @@ pub fn update_camera_and_ui(
 }
 
 /// Update the camera so that its zoomed out enough to fit everything on screen
-fn update_camera_zoom(mut camera: Single<&mut Transform, With<Camera2d>>, window: Single<&Window>) {
+fn update_camera_zoom(
+    mut ui: Single<&mut Transform, (With<Ui>, Without<Camera>)>,
+    mut camera: Single<&mut Transform, (Without<Ui>, With<Camera>)>,
+    window: Single<&Window>,
+    zoom: Res<Zoom>,
+) {
+    let zoom = **zoom;
     let mut w = window.width();
     let h = window.height();
     let ratio = w / h;
@@ -105,7 +122,8 @@ fn update_camera_zoom(mut camera: Single<&mut Transform, With<Camera2d>>, window
     }
     let scale = GAME_SIZE.x / w;
 
-    // scale the game down to fit the window.
-    // basically css contain
-    camera.scale = vec3(scale, scale, 1.);
+    let ui_scale = zoom;
+    let cam_scale = scale;
+    ui.scale = vec3(ui_scale, ui_scale, 1.);
+    camera.scale = vec3(cam_scale, cam_scale, 1.);
 }

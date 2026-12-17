@@ -28,12 +28,12 @@ impl Plugin for EditorPlugin {
             )
             .add_systems(OnExitEditor, EditorPickable::on_leave_editor)
             .add_plugins((
+                camera::CameraEditorPlugin,
                 picking::RegionPickingPlugin,
                 grid::EditorGridPlugin,
                 save::SavePlugin,
             ))
-            .add_observer(place_blocks::stop_placing_blocks.run_in_editor())
-            .add_observer(camera::stop_panning.run_in_editor());
+            .add_observer(place_blocks::stop_placing_blocks.run_in_editor());
     }
 }
 
@@ -90,12 +90,6 @@ fn add_level_observers(
             .observe(place_blocks::start_placing_blocks.run_in_editor())
             .observe(place_blocks::move_place_blocks.run_in_editor())
             .observe(place_blocks::despawn_ghost_blocks)
-            .observe(camera::start_panning.run_in_editor())
-            .observe(
-                camera::pan_camera
-                    .run_in_editor()
-                    .run_if(in_state(EditState::Panning)),
-            )
             .insert((
                 EditorPickable,
                 PickableRegion::Custom(Collider::rectangle(1000000., 1000000.)),
