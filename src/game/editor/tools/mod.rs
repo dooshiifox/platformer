@@ -35,12 +35,13 @@ use bevy::{
 
 use crate::{prelude::*, state::ToolState};
 
-pub mod place_tiles;
+pub mod cursor;
+pub mod tiles;
 
 pub struct ToolsPlugin;
 impl Plugin for ToolsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins((place_tiles::PlaceTilesPlugin,))
+        app.add_plugins((cursor::EditorCursorPlugin, tiles::TilesPlugin))
             .add_systems(OnEnterEditor, EditorUi::spawn)
             .add_systems(
                 Update,

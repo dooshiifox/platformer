@@ -42,7 +42,7 @@ pub enum LevelState {
 pub enum EditState {
     #[default]
     Neutral,
-    PlacingBlocks(u8),
+    PlacingTiles(u8),
     Panning,
 }
 
