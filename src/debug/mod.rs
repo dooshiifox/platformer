@@ -8,43 +8,45 @@ use bevy_inspector_egui::{bevy_egui::EguiPlugin, quick::WorldInspectorPlugin};
 pub struct DebugPlugin;
 impl Plugin for DebugPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(DebugFlag(cfg!(debug_assertions)))
-            .add_systems(
-                Update,
-                (
-                    DebugFlag::toggle,
-                    DebugFlag::update_externals
-                        .run_if(resource_changed::<DebugFlag>)
-                        .before(bevy::dev_tools::fps_overlay::FpsOverlaySystems::Customize),
-                    DebugFlag::show_hide,
-                )
-                    .chain(),
+        app.insert_resource(
+            DebugFlag(false), // DebugFlag(cfg!(debug_assertions))
+        )
+        .add_systems(
+            Update,
+            (
+                DebugFlag::toggle,
+                DebugFlag::update_externals
+                    .run_if(resource_changed::<DebugFlag>)
+                    .before(bevy::dev_tools::fps_overlay::FpsOverlaySystems::Customize),
+                DebugFlag::show_hide,
             )
-            .add_plugins((
-                FpsOverlayPlugin {
-                    config: FpsOverlayConfig {
-                        text_config: TextFont {
-                            // Here we define size of our overlay
-                            font_size: FontSize::Px(14.0),
-                            ..default()
-                        },
-                        text_color: Color::srgb(0.0, 1.0, 1.0),
-                        refresh_interval: core::time::Duration::from_millis(300),
+                .chain(),
+        )
+        .add_plugins((
+            FpsOverlayPlugin {
+                config: FpsOverlayConfig {
+                    text_config: TextFont {
+                        // Here we define size of our overlay
+                        font_size: FontSize::Px(14.0),
+                        ..default()
+                    },
+                    text_color: Color::srgb(0.0, 1.0, 1.0),
+                    refresh_interval: core::time::Duration::from_millis(300),
+                    enabled: false,
+                    frame_time_graph_config: FrameTimeGraphConfig {
                         enabled: false,
-                        frame_time_graph_config: FrameTimeGraphConfig {
-                            enabled: false,
-                            // The minimum acceptable fps
-                            min_fps: 30.0,
-                            // The target fps
-                            target_fps: 120.0,
-                        },
+                        // The minimum acceptable fps
+                        min_fps: 30.0,
+                        // The target fps
+                        target_fps: 120.0,
                     },
                 },
-                EguiPlugin::default(),
-                WorldInspectorPlugin::new().run_if(DebugFlag::is_enabled),
-                colliders::DebugCollidersPlugin,
-            ))
-            .register_type::<PixelAlign>();
+            },
+            EguiPlugin::default(),
+            WorldInspectorPlugin::new().run_if(DebugFlag::is_enabled),
+            colliders::DebugCollidersPlugin,
+        ))
+        .register_type::<PixelAlign>();
 
         #[cfg(debug_assertions)]
         {

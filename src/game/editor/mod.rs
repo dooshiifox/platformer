@@ -1,39 +1,32 @@
 pub mod camera;
 pub mod grid;
 pub mod picking;
-pub mod place_blocks;
 pub mod save;
+pub mod tools;
 
-use crate::{
-    game::level::{LevelParent, tilemap::Tilemap},
-    prelude::*,
-};
+use crate::{game::level::LevelParent, prelude::*};
 
 pub struct EditorPlugin;
 impl Plugin for EditorPlugin {
     fn build(&self, app: &mut App) {
-        app.add_message::<place_blocks::PlaceBlockMessage>()
-            .add_systems(
-                Update,
-                (
-                    toggle_editor
-                        .run_in_level()
-                        .after(super::level::progress_from_loading),
-                    place_blocks::PlaceBlockMessage::process.before(Tilemap::update),
-                ),
-            )
-            .add_systems(
-                OnEnterEditor,
-                (add_level_observers, EditorPickable::on_enter_editor),
-            )
-            .add_systems(OnExitEditor, EditorPickable::on_leave_editor)
-            .add_plugins((
-                camera::CameraEditorPlugin,
-                picking::RegionPickingPlugin,
-                grid::EditorGridPlugin,
-                save::SavePlugin,
-            ))
-            .add_observer(place_blocks::stop_placing_blocks.run_in_editor());
+        app.add_systems(
+            Update,
+            toggle_editor
+                .run_in_level()
+                .after(super::level::progress_from_loading),
+        )
+        .add_systems(
+            OnEnterEditor,
+            (add_level_observers, EditorPickable::on_enter_editor),
+        )
+        .add_systems(OnExitEditor, EditorPickable::on_leave_editor)
+        .add_plugins((
+            tools::ToolsPlugin,
+            camera::CameraEditorPlugin,
+            picking::RegionPickingPlugin,
+            grid::EditorGridPlugin,
+            save::SavePlugin,
+        ));
     }
 }
 
@@ -83,16 +76,9 @@ fn add_level_observers(
     levels: Query<Entity, (With<LevelParent>, Without<Pickable>)>,
 ) {
     for level in levels {
-        commands
-            .entity(level)
-            .observe(place_blocks::spawn_ghost_block.run_in_editor())
-            .observe(place_blocks::update_ghost_block.run_in_editor())
-            .observe(place_blocks::start_placing_blocks.run_in_editor())
-            .observe(place_blocks::move_place_blocks.run_in_editor())
-            .observe(place_blocks::despawn_ghost_blocks)
-            .insert((
-                EditorPickable,
-                PickableRegion::Custom(Collider::rectangle(1000000., 1000000.)),
-            ));
+        commands.entity(level).insert((
+            EditorPickable,
+            PickableRegion::Custom(Collider::rectangle(1000000., 1000000.)),
+        ));
     }
 }

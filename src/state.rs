@@ -12,11 +12,12 @@ impl Plugin for StatePlugin {
     fn build(&self, app: &mut App) {
         app.insert_state(GameState::default())
             .add_sub_state::<LevelState>()
-            .add_sub_state::<EditState>();
+            .add_sub_state::<EditState>()
+            .add_sub_state::<ToolState>();
     }
 }
 
-#[derive(Clone, PartialEq, Eq, Hash, Debug, Default, States)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Default, States, Reflect)]
 pub enum GameState {
     #[default]
     MainMenu,
@@ -26,7 +27,7 @@ pub enum GameState {
     },
 }
 
-#[derive(SubStates, Clone, PartialEq, Eq, Hash, Debug, Default)]
+#[derive(SubStates, Clone, PartialEq, Eq, Hash, Debug, Default, Reflect)]
 #[source(GameState = GameState::Level { .. })]
 pub enum LevelState {
     #[default]
@@ -36,13 +37,27 @@ pub enum LevelState {
     Editing,
 }
 
-#[derive(SubStates, Clone, PartialEq, Eq, Hash, Debug, Default)]
+#[derive(SubStates, Clone, PartialEq, Eq, Hash, Debug, Default, Reflect)]
 #[source(LevelState = LevelState::Editing)]
 pub enum EditState {
     #[default]
     Neutral,
     PlacingBlocks(u8),
     Panning,
+}
+
+/// The currently-selected tool.
+///
+/// State about the tool is kept in its own resources so that they're kept
+/// between tab switches.
+#[derive(SubStates, Clone, Copy, PartialEq, Eq, Hash, Debug, Default, Reflect)]
+#[source(LevelState = LevelState::Editing)]
+pub enum ToolState {
+    #[default]
+    Tiles,
+    Entities,
+    Rooms,
+    Select,
 }
 
 pub const OnLevelLoaded: OnTransition<LevelState> = OnTransition {
@@ -53,12 +68,6 @@ pub const OnEnterEditor: OnEnter<LevelState> = OnEnter(LevelState::Editing);
 pub const OnExitEditor: OnExit<LevelState> = OnExit(LevelState::Editing);
 // pub const OnLevelLoading: OnEnter<LevelState> = OnEnter(LevelState::Loading);
 
-pub fn in_main_menu(current_state: Option<Res<State<GameState>>>) -> bool {
-    matches!(
-        current_state.as_ref().map(|x| x.get()),
-        Some(GameState::MainMenu)
-    )
-}
 pub fn in_level(current_state: Option<Res<State<GameState>>>) -> bool {
     matches!(
         current_state.as_ref().map(|x| x.get()),
@@ -71,20 +80,18 @@ pub fn in_level_physics(current_state: Option<Res<State<LevelState>>>) -> bool {
         Some(LevelState::Playing) | Some(LevelState::Respawning)
     )
 }
-pub fn in_editor(current_state: Option<Res<State<LevelState>>>) -> bool {
-    matches!(
-        current_state.as_ref().map(|x| x.get()),
-        Some(LevelState::Editing)
-    )
-}
 
 pub trait RunIf<O, Marker = ()>: Sized {
     fn run_if_shared<C, CM>(self, condition: C) -> O
     where
         C: SystemCondition<CM>;
 
+    fn run_in_state<S: States>(self, state: S) -> O {
+        self.run_if_shared(in_state(state))
+    }
+
     fn run_in_menu(self) -> O {
-        self.run_if_shared(in_main_menu)
+        self.run_in_state(GameState::MainMenu)
     }
 
     fn run_in_level(self) -> O {
@@ -96,7 +103,7 @@ pub trait RunIf<O, Marker = ()>: Sized {
     }
 
     fn run_in_editor(self) -> O {
-        self.run_if_shared(in_editor)
+        self.run_in_state(LevelState::Editing)
     }
 }
 
