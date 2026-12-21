@@ -55,6 +55,32 @@ impl Room {
     pub fn get_relative(&self, pos: TileCoords) -> u8 {
         self.blocks[self.get_relative_index(pos)]
     }
+    pub fn get_tile_id(&self, id: u8) -> Option<&Identifier> {
+        NonZeroU8::new(id).and_then(|id| self.tiles.get(&id))
+    }
+    /// If this fails its because theres already the max number of tiles.
+    pub fn get_or_insert_tile(&mut self, tile: Option<Identifier>) -> Option<u8> {
+        let Some(id) = tile else {
+            // None means its air, which always has an index of 0
+            return Some(0);
+        };
+
+        if let Some((index, _)) = self.tiles.iter().find(|x| x.1 == &id) {
+            Some(index.get())
+        } else {
+            // whats the next available index?
+            for i in 1..=u8::MAX {
+                let i = NonZeroU8::new(i).expect("its never zero the loop said so");
+                if !self.tiles.contains_key(&i) {
+                    self.tiles.insert(i, id);
+                    return Some(i.get());
+                }
+            }
+
+            // no available index, all slots filled (?????)
+            None
+        }
+    }
     /// Sets the block at `pos`. `(0, 0)` corresponds to the bottom-left
     pub fn set_relative(&mut self, pos: TileCoords, tile: u8) {
         let index = self.get_relative_index(pos);

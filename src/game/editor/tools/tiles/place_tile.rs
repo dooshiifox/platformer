@@ -15,10 +15,10 @@ impl Plugin for PlaceTilePlugin {
     }
 }
 
-#[derive(Message, Copy, Clone, PartialEq, Debug)]
+#[derive(Message, Clone, PartialEq, Debug)]
 pub struct PlaceTileMessage {
     pub pos: TileCoords,
-    pub tile: u8,
+    pub tile: Option<Identifier>,
 }
 impl PlaceTileMessage {
     pub fn process(
@@ -39,13 +39,22 @@ impl PlaceTileMessage {
             else {
                 continue;
             };
+            let Some(desired_tile_index) = room.get_or_insert_tile(place_block.tile.clone()) else {
+                warn!(
+                    "Couldn't place tile {} because the maximum limit of unique tilesets has been reached in this room (255). Seriously, how?",
+                    place_block.tile.as_ref().expect(
+                        "if it failed placing it mustnt be air as that always has an index of 0"
+                    )
+                );
+                continue;
+            };
             let current_tile = room.get(place_block.pos);
-            if current_tile == place_block.tile {
+            if current_tile == desired_tile_index {
                 continue;
             }
 
             let relative_tile_pos = place_block.pos - room.bottom_left;
-            room.set_relative(relative_tile_pos, place_block.tile);
+            room.set_relative(relative_tile_pos, desired_tile_index);
 
             let Some((room_entity, _)) = rooms
                 .iter()
@@ -70,7 +79,7 @@ impl PlaceTileMessage {
                     _ => None,
                 })
             {
-                grid.set_tile(relative_tile_pos, place_block.tile != 0);
+                grid.set_tile(relative_tile_pos, desired_tile_index != 0);
             };
         }
     }

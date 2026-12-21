@@ -226,6 +226,14 @@ impl<T: RegistryItem> Registry<T> {
 
         Some(asset_server.load(path))
     }
+
+    pub fn iter_id(&self) -> impl Iterator<Item = Identifier> {
+        self.data
+            .iter()
+            .filter_map(|entry| entry.1.identifier())
+            .collect::<HashSet<_>>()
+            .into_iter()
+    }
 }
 
 pub struct RegistryEntry<T: RegistryItem> {

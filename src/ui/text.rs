@@ -26,6 +26,15 @@ impl TextFonts {
         }
     }
 
+    pub fn body_xs(&self) -> TextFont {
+        TextFont {
+            font: self.body.clone(),
+            font_size: FontSize::Px(14.),
+            weight: FontWeight::BOLD,
+            ..default()
+        }
+    }
+
     pub fn body_sm(&self) -> TextFont {
         TextFont {
             font: self.body.clone(),

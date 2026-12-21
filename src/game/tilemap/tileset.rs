@@ -9,6 +9,15 @@ pub struct Tileset {
     pub sprite: Handle<Image>,
     pub set: TilesetTileData,
 }
+impl Tileset {
+    pub fn get_list(&self, surrounding: SurroundingTiles) -> &SmallVec<[U8Vec2; 8]> {
+        self.set.get_list(surrounding)
+    }
+
+    pub fn get(&self, seed: u32, position: TileCoords, surrounding: SurroundingTiles) -> U8Vec2 {
+        self.set.get(seed, position, surrounding)
+    }
+}
 
 impl RegistryItem for Tileset {
     type Meta = TilesetMeta;
@@ -50,12 +59,12 @@ const LATEST_SUPPORTED_FORMAT: u32 = 2;
 
 #[derive(PartialEq, Clone, Debug, Reflect)]
 pub struct TilesetMeta {
-    format: u32,
-    id: Identifier,
-    name: Arc<str>,
-    author: Arc<str>,
-    image: Arc<str>,
-    map: IdMap,
+    pub format: u32,
+    pub id: Identifier,
+    pub name: Arc<str>,
+    pub author: Arc<str>,
+    pub image: Arc<str>,
+    pub map: IdMap,
 }
 impl TilesetMeta {
     const HEADER: &[u8] = b"TILESET ";
@@ -244,6 +253,26 @@ pub enum ParseTilesetError {
 
 #[derive(Clone, Debug, PartialEq, Reflect)]
 pub struct TilesetTileData(pub(super) [SmallVec<[U8Vec2; 8]>; 256]);
+impl TilesetTileData {
+    pub fn get_list(&self, surrounding: SurroundingTiles) -> &SmallVec<[U8Vec2; 8]> {
+        &self.0[surrounding.bits() as usize]
+    }
+
+    pub fn get(&self, seed: u32, position: TileCoords, surrounding: SurroundingTiles) -> U8Vec2 {
+        let possible_tiles = self.get_list(surrounding);
+        let rand = Self::random_number_at_coord(seed, position) % possible_tiles.len() as u32;
+        possible_tiles[rand as usize]
+    }
+
+    fn random_number_at_coord(seed: u32, position: TileCoords) -> u32 {
+        // keep in sync with the shader file
+        let a = seed.wrapping_mul(7121);
+        let b = position.x.cast_unsigned().wrapping_mul(7283);
+        let c = position.y.cast_unsigned().wrapping_mul(6311);
+        a.wrapping_add(b).wrapping_add(c)
+    }
+}
+
 impl FromStr for TilesetTileData {
     type Err = TilesetTileDataError;
 

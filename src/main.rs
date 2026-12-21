@@ -9,6 +9,7 @@
 #![feature(nonpoison_rwlock)]
 #![feature(sync_nonpoison)]
 #![feature(nonzero_internals)]
+#![feature(str_as_str)]
 
 pub mod debug;
 pub mod game;

@@ -79,6 +79,7 @@ fn get_tileset_tile_at(tile_coord: vec2<u32>) -> vec2<u32> {
     return tile_vec2 * 8;
 }
 fn random_number_at_coord(tile_coord: vec2<u32>) -> u32 {
+    // keep in sync with the rust file
     return (random_seed * 7121) + (tile_coord.x * 7283) + (tile_coord.y * 6311);
 }
 

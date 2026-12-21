@@ -19,6 +19,7 @@ pub fn start_placing_blocks(
     event: On<PointerPress>,
     levels: Res<Assets<Level>>,
     level: Single<&LevelParent>,
+    selected: Res<super::DrawnTile>,
     mut state: ResMut<NextState<EditState>>,
     mut writer: MessageWriter<PlaceTileMessage>,
 ) {
@@ -35,11 +36,18 @@ pub fn start_placing_blocks(
     let Some((_, room)) = level.room_at(pos) else {
         return;
     };
-    let is_air = room.get(pos.to_tile_coords()) == 0;
-    let tile_to_place = if is_air { 2 } else { 0 };
+
+    let tile_at_pos = room.get_tile_id(room.get(pos.to_tile_coords()));
+    let tile_to_place = if tile_at_pos == selected.0.as_ref() {
+        // same tile, start deleting
+        None
+    } else {
+        selected.clone()
+    };
+
     writer.write(PlaceTileMessage {
         pos: pos.to_tile_coords(),
-        tile: tile_to_place,
+        tile: tile_to_place.clone(),
     });
     state.set(EditState::PlacingTiles(tile_to_place))
 }
@@ -72,7 +80,7 @@ pub fn move_place_blocks(
             for _ in 0..steps {
                 writer.write(PlaceTileMessage {
                     pos: interpolated_pos.to_tile_coords(),
-                    tile: *tile,
+                    tile: tile.clone(),
                 });
                 interpolated_pos += step_distance;
             }
@@ -81,7 +89,7 @@ pub fn move_place_blocks(
 
     writer.write(PlaceTileMessage {
         pos: pos.to_tile_coords(),
-        tile: *tile,
+        tile: tile.clone(),
     });
 }
 pub fn stop_placing_blocks(
