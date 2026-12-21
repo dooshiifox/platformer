@@ -1,4 +1,5 @@
 pub mod camera;
+pub mod darken_outside_room;
 pub mod grid;
 pub mod picking;
 pub mod save;
@@ -24,6 +25,7 @@ impl Plugin for EditorPlugin {
             tools::ToolsPlugin,
             camera::CameraEditorPlugin,
             picking::RegionPickingPlugin,
+            darken_outside_room::EditorDarkenOutsideRoomPlugin,
             grid::EditorGridPlugin,
             save::SavePlugin,
         ));

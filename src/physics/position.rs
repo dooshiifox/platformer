@@ -260,7 +260,8 @@ impl LinearVelocity {
 
 #[derive(Clone, Copy, Component, Reflect, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Depth {
-    Background = -20,
+    Background = -200,
+    DarkenedBackgroundOutsideRoom = -190,
     BgTile = -10,
     FgTile = 10,
     FgTileGhostBlock = 11,
