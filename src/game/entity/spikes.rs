@@ -8,6 +8,12 @@ component!(
 
 game_entity!(
     Spikes as "spikes",
+    icon: |InRef(_attrs): InRef<IdMap>, asset_server: Res<AssetServer>| {
+        ImageNode {
+            image: asset_server.load("spikes.png"),
+            ..default()
+        }
+    },
     bundle: |InRef(_attrs): InRef<IdMap>, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<ColorMaterial>>| {
         let mesh = meshes.add(bevy::prelude::Rectangle::new(TILE_SIZE_F, 3.));
         let material = materials.add(Color::srgb(1., 0.2, 0.2));
@@ -20,5 +26,13 @@ game_entity!(
             Collider::rectangle(TILE_SIZE_F, 3.).offset(vec2(0., -2.)),
             KillCollision,
         )
+    },
+    editor_entries: || {
+        vec![
+            EditorEntity {
+                name: "Spikes".into(),
+                attrs: default()
+            }
+        ]
     }
 );

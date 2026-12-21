@@ -1,6 +1,9 @@
 use std::{
     any::{TypeId, type_name},
-    sync::{LazyLock, nonpoison::RwLock},
+    sync::{
+        LazyLock,
+        nonpoison::{RwLock, RwLockReadGuard},
+    },
 };
 
 use bevy::utils::TypeIdHashMap;
@@ -10,18 +13,50 @@ use crate::{game::level::room::RoomEntity, prelude::*};
 pub mod spikes;
 
 pub trait GameEntity: 'static {
-    // entity id is a component on the entity
     fn id() -> Identifier;
+    fn icon(world: &mut World, parent: Entity, attrs: &IdMap);
     fn spawn(world: &mut World, room_parent: Entity, game_entity_id: u64, pos: Vec2, attrs: &IdMap);
     fn encode() -> IdMap;
+    fn editor_entries(world: &mut World) -> Vec<EditorEntity>;
+}
+
+pub struct GameEntityFn {
+    pub name: &'static str,
+    pub id: Identifier,
+    pub icon: fn(&mut World, Entity, &IdMap),
+    pub spawn: fn(&mut World, Entity, u64, Vec2, &IdMap),
+    pub encode: fn() -> IdMap,
+    pub editor_entries: fn(world: &mut World) -> Vec<EditorEntity>,
+}
+
+#[derive(Reflect, PartialEq, Clone, Debug)]
+pub struct EditorEntity {
+    pub name: String,
+    pub attrs: IdMap,
 }
 
 #[macro_export]
 macro_rules! game_entity {
-    ($ty:ty as $id:literal, bundle: $bundle:expr) => {
+    ($ty:ty as $id:literal, icon: $icon:expr, bundle: $bundle:expr, editor_entries: $editor_entries:expr) => {
         impl super::GameEntity for $ty {
             fn id() -> Identifier {
                 Identifier::const_vanilla($id)
+            }
+
+            fn icon(world: &mut World, parent: Entity, attrs: &IdMap) {
+                let id: bevy::ecs::system::SystemId<InRef<'_, IdMap>, _> =
+                    world.register_system($icon);
+                let bundle = world.run_system_with(id, attrs).unwrap();
+
+                world.spawn((
+                    Node {
+                        width: percent(100),
+                        height: percent(100),
+                        ..default()
+                    },
+                    ChildOf(parent),
+                    bundle,
+                ));
             }
 
             fn spawn(
@@ -49,15 +84,13 @@ macro_rules! game_entity {
             fn encode() -> IdMap {
                 todo!()
             }
+
+            fn editor_entries(world: &mut World) -> Vec<EditorEntity> {
+                let id: bevy::ecs::system::SystemId<(), _> = world.register_system($editor_entries);
+                world.run_system(id).unwrap()
+            }
         }
     };
-}
-
-struct GameEntityFn {
-    name: &'static str,
-    id: Identifier,
-    spawn: fn(&mut World, Entity, u64, Vec2, &IdMap),
-    encode: fn() -> IdMap,
 }
 
 macro_rules! find_from_id {
@@ -98,10 +131,36 @@ impl GameEntityRegistry {
             GameEntityFn {
                 name: type_name::<T>(),
                 id,
+                icon: T::icon,
                 spawn: T::spawn,
                 encode: T::encode,
+                editor_entries: T::editor_entries,
             },
         );
+    }
+
+    pub fn read<'a>() -> RwLockReadGuard<'a, Self> {
+        GAME_ENTITY_REGISTRY.read()
+    }
+
+    /// Get a list of IDs and the entry key they correspond to.
+    ///
+    /// If two IDs collide, the one chosen is random.
+    pub fn unique_ids(&self) -> HashMap<&Identifier, TypeId> {
+        self.0
+            .iter()
+            .map(|(type_id, info)| (&info.id, *type_id))
+            .collect()
+    }
+
+    /// Iterate over all types, excluding ones with the same ID as one
+    /// previously returned.
+    ///
+    /// If two IDs collide, the one chosen is random.
+    pub fn iter_unique_id(&self) -> impl Iterator<Item = (TypeId, &GameEntityFn)> {
+        self.unique_ids()
+            .into_iter()
+            .map(|(_, tid)| (tid, self.0.get(&tid).unwrap()))
     }
 }
 

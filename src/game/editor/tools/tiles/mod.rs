@@ -33,9 +33,13 @@ impl Plugin for TilesPlugin {
                     EditorGhostBlock::update,
                     TileButton::update_selection,
                     TileButton::update_image,
-                ),
+                )
+                    .run_in_state(ToolState::Tiles),
             )
-            .add_systems(OnExit(ToolState::Tiles), EditorGhostBlock::despawn)
+            .add_systems(
+                OnExit(ToolState::Tiles),
+                (EditorGhostBlock::despawn, TilesUi::despawn),
+            )
             .add_observer(brush::stop_placing_blocks.run_in_editor());
     }
 }
@@ -91,6 +95,12 @@ impl TilesUi {
     ) {
         let selected = buttons.get(ev.value).unwrap().1;
         state.0 = selected.0.clone();
+    }
+
+    fn despawn(mut commands: Commands, ui: Query<Entity, With<TilesUi>>) {
+        for entity in ui {
+            commands.entity(entity).despawn();
+        }
     }
 }
 component!(

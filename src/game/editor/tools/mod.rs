@@ -36,18 +36,23 @@ use bevy::{
 use crate::{prelude::*, state::ToolState};
 
 pub mod cursor;
+pub mod entities;
 pub mod tiles;
 
 pub struct ToolsPlugin;
 impl Plugin for ToolsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins((cursor::EditorCursorPlugin, tiles::TilesPlugin))
-            .add_systems(OnEnterEditor, EditorUi::spawn)
-            .add_systems(
-                Update,
-                (EditorUi::keypress, MainTool::update).run_in_editor(),
-            )
-            .add_systems(OnExitEditor, EditorUi::despawn);
+        app.add_plugins((
+            cursor::EditorCursorPlugin,
+            tiles::TilesPlugin,
+            entities::EntitiesPlugin,
+        ))
+        .add_systems(OnEnterEditor, EditorUi::spawn)
+        .add_systems(
+            Update,
+            (EditorUi::keypress, MainTool::update).run_in_editor(),
+        )
+        .add_systems(OnExitEditor, EditorUi::despawn);
     }
 }
 
