@@ -5,10 +5,7 @@ use std::{
 
 use bevy::utils::TypeIdHashMap;
 
-use crate::{
-    game::level::{format::IdMap, room::RoomEntity},
-    prelude::*,
-};
+use crate::{game::level::room::RoomEntity, prelude::*};
 
 pub mod spikes;
 

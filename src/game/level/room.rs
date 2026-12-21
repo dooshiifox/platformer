@@ -1,13 +1,6 @@
 use std::num::NonZeroU8;
 
-use crate::{
-    game::level::{
-        format::IdMap,
-        tilemap::{Tilemap, tileset::Tileset},
-    },
-    physics::position::TileCoords,
-    prelude::*,
-};
+use crate::prelude::*;
 
 #[derive(Debug, Reflect, Clone, PartialEq, InspectorOptions)]
 pub struct RoomEntity {

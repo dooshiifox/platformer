@@ -1,8 +1,7 @@
 use crate::{
     game::level::{
-        Level,
-        format::{IdMap, ParseLevelError, Value, parse_value::ByteReadWrite, parser::Parser},
-        metadata::LevelMetadata,
+        Level, LevelMetadata,
+        parse::ParseLevelError,
         room::{Room, RoomEntity},
     },
     prelude::*,
@@ -112,9 +111,7 @@ fn write_room(room: &Room, writer: &mut Vec<u8>) {
     data.insert(ROOM_TILES_ID, Value::U8IdMap(room.tiles.clone()));
     data.insert(
         ROOM_BLOCKS_ID,
-        Value::RleBytes(super::parse_value::RunLengthEncoding(Arc::clone(
-            &room.blocks,
-        ))),
+        Value::RleBytes(RunLengthEncoding(Arc::clone(&room.blocks))),
     );
     data.insert(ROOM_POSITION_ID, Value::IVec2(room.bottom_left.0));
     data.insert(ROOM_SIZE_ID, Value::UVec2(room.size.0.as_uvec2()));

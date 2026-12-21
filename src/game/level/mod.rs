@@ -1,7 +1,5 @@
-pub mod format;
-pub mod metadata;
+pub mod parse;
 pub mod room;
-pub mod tilemap;
 
 use bevy::asset::{AssetLoader, AssetPath, AsyncWriteExt, saver::AssetSaver};
 
@@ -12,7 +10,7 @@ impl Plugin for LevelPlugin {
     fn build(&self, app: &mut App) {
         app.init_asset::<Level>()
             .register_asset_loader(LevelLoader)
-            .add_plugins((tilemap::TilemapPlugin, metadata::LevelMetadataPlugin))
+            .add_plugins(RegistryPlugin::<Level>::default())
             .add_systems(
                 Update,
                 progress_from_loading.run_if(in_state(LevelState::Loading)),
@@ -45,7 +43,7 @@ pub fn progress_from_loading(
 
 #[derive(PartialEq, Debug, Reflect, Asset, Clone)]
 pub struct Level {
-    pub metadata: metadata::LevelMetadata,
+    pub metadata: LevelMetadata,
 
     pub rooms: HashMap<u32, room::Room>,
 }
@@ -70,7 +68,7 @@ pub struct LevelLoader;
 impl AssetLoader for LevelLoader {
     type Asset = Level;
     type Settings = ();
-    type Error = format::ParseLevelError;
+    type Error = parse::ParseLevelError;
 
     fn load(
         &self,
@@ -102,6 +100,36 @@ impl AssetSaver for LevelSaver {
             writer.write_all(&asset.to_bytes()).await?;
             Ok(())
         })
+    }
+}
+
+impl RegistryItem for Level {
+    type Meta = LevelMetadata;
+
+    fn is_path_type(path: std::path::PathBuf) -> bool {
+        path.extension().is_some_and(|ext| ext == "level")
+    }
+}
+
+#[derive(PartialEq, Debug, Reflect, Clone, InspectorOptions)]
+pub struct LevelMetadata {
+    pub format: u32,
+    pub id: Identifier,
+    pub name: Arc<str>,
+    pub author: Arc<str>,
+    #[reflect(ignore)]
+    pub version: Version,
+    pub extra: IdMap,
+}
+impl RegistryMeta for LevelMetadata {
+    type Error = parse::ParseLevelError;
+
+    async fn parse(reader: &mut dyn bevy::asset::io::Reader) -> Result<Self, Self::Error> {
+        LevelMetadata::from_reader(reader).await
+    }
+
+    fn get_id(&self) -> Identifier {
+        self.id.clone()
     }
 }
 

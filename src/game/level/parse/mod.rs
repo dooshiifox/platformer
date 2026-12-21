@@ -1,20 +1,9 @@
 mod format_1;
-mod parse_value;
-pub mod parser;
 
 use std::fmt::Debug;
 
-pub use parse_value::{IdMap, Value};
-
 use crate::{
-    game::level::{
-        Level,
-        format::{
-            parse_value::GetError,
-            parser::{ExpectBytesError, ParseFromStringError, Parser, ReadValueError},
-        },
-        metadata::LevelMetadata,
-    },
+    game::level::{Level, LevelMetadata},
     prelude::*,
 };
 

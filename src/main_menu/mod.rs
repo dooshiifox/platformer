@@ -8,9 +8,7 @@ use bevy::{
 
 use crate::{
     game::level::{
-        Level,
-        format::Value,
-        metadata::{AvailableLevels, LevelMetadata, LevelMetadataMessage},
+        Level, LevelMetadata,
         room::{Room, RoomEntity},
     },
     prelude::*,
@@ -19,8 +17,7 @@ use crate::{
 pub struct MainMenuPlugin;
 impl Plugin for MainMenuPlugin {
     fn build(&self, app: &mut App) {
-        app.add_message::<LevelMetadataMessage>()
-            .add_message::<LoadLevelMessage>()
+        app.add_message::<LoadLevelMessage>()
             .add_systems(OnEnter(GameState::MainMenu), spawn_menu)
             .add_systems(
                 Update,
@@ -153,9 +150,9 @@ struct LoadLevelMessage(Identifier);
 
 fn spawn_buttons(
     mut commands: Commands,
-    mut level_metadata_msg: MessageReader<LevelMetadataMessage>,
+    mut level_metadata_msg: MessageReader<RegistryMessage<Level>>,
     list_of_levels: Query<Entity, With<ListOfLevels>>,
-    level_list: Res<AvailableLevels>,
+    level_list: Res<Registry<Level>>,
     fonts: Res<TextFonts>,
 ) {
     let Some(spawn_on_entity) = list_of_levels.iter().next() else {
@@ -165,12 +162,15 @@ fn spawn_buttons(
 
     for msg in level_metadata_msg.read() {
         match msg {
-            LevelMetadataMessage::New(identifier) => {
-                let Some((_, metadata)) = level_list.get(identifier) else {
+            RegistryMessage::New { id, .. } => {
+                let Some((_, entry)) = level_list.get(id) else {
+                    continue;
+                };
+                let Some(metadata) = entry.value() else {
                     continue;
                 };
 
-                let id = metadata.id.clone();
+                let id = id.clone();
                 let observer = observe(
                     move |_activate: On<Activate>, mut msg: MessageWriter<LoadLevelMessage>| {
                         msg.write(LoadLevelMessage(id.clone()));
@@ -222,18 +222,13 @@ fn spawn_buttons(
                     ],
                 ));
             }
-            LevelMetadataMessage::Changed(identifier) => {
-                info!("change to {identifier}. this is not yet done");
-            }
-            LevelMetadataMessage::Removed(identifier) => {
-                info!("removed {identifier}. this is not yet done");
-            }
+            msg => info!("change: {msg:?}"),
         }
     }
 }
 
 fn play(mut msgs: MessageWriter<LoadLevelMessage>, keyboard: Res<ButtonInput<KeyCode>>) {
-    if keyboard.any_pressed([KeyCode::Space, KeyCode::Enter]) {
+    if keyboard.any_just_pressed([KeyCode::Space, KeyCode::Enter]) {
         msgs.write(LoadLevelMessage(Identifier::const_vanilla("test_level")));
     }
 }
@@ -241,17 +236,17 @@ fn play(mut msgs: MessageWriter<LoadLevelMessage>, keyboard: Res<ButtonInput<Key
 fn load_level(
     mut msgs: MessageReader<LoadLevelMessage>,
     mut next_state: ResMut<NextState<GameState>>,
-    level_list: Res<AvailableLevels>,
+    level_list: Res<Registry<Level>>,
     asset_server: Res<AssetServer>,
 ) {
     for msg in msgs.read() {
-        let Some(path) = level_list.get_path(&msg.0) else {
+        let Some(handle) = level_list.handle(&msg.0, &asset_server) else {
             warn!("tried to load invalid level {}", msg.0);
             continue;
         };
         next_state.set(GameState::Level {
             id: msg.0.clone(),
-            handle: asset_server.load(path),
+            handle,
         });
     }
 }

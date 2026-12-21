@@ -12,12 +12,12 @@
 
 pub mod debug;
 pub mod game;
-pub mod helper_types;
 pub mod macros;
 pub mod main_menu;
 pub mod math;
 pub mod physics;
 pub mod prelude;
+pub mod registry;
 pub mod state;
 pub mod ui;
 

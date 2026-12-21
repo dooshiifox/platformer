@@ -1,8 +1,11 @@
 use bevy::asset::AsyncReadExt;
 
-use super::parse_value::ByteReadWrite;
 use crate::prelude::*;
 use std::fmt::Debug;
+
+pub mod value;
+
+pub use value::{ByteReadWrite, GetError, IdMap, RunLengthEncoding, Value};
 
 fn bytes_to_string(bytes: &[u8]) -> String {
     bytes.iter().map(|x| format!("{x:02X}")).join(" ")
@@ -215,9 +218,13 @@ impl<'a> Parser<'a> {
                 bytes: bytes_to_string(remaining),
             })
     }
+
+    pub async fn read_line<T: FromStr>(&mut self) -> Result<T, ParseFromStringError<T>> {
+        self.parse_until_from_string(|c| c == b'\n').await
+    }
 }
 
-#[derive(thiserror::Error, PartialEq, Debug)]
+#[derive(thiserror::Error, PartialEq, Debug, Clone)]
 pub enum ReadValueError {
     #[error("Expected a byte at index {expected_index} but couldn't read one")]
     NoByte { expected_index: usize },
@@ -240,7 +247,7 @@ pub enum ReadValueError {
     NonZeroZero { index: usize },
 }
 
-#[derive(thiserror::Error, PartialEq, Debug, Reflect)]
+#[derive(thiserror::Error, PartialEq, Debug, Reflect, Clone)]
 pub enum ExpectBytesError {
     #[error(
         "Expected to read {expected_len} bytes starting at byte {start} but could only read {actual_read}"
@@ -259,7 +266,7 @@ pub enum ExpectBytesError {
     },
 }
 
-#[derive(thiserror::Error, PartialEq, Debug)]
+#[derive(thiserror::Error, PartialEq, Debug, Clone)]
 pub enum ParseFromStringError<T: FromStr> {
     #[error(
         "Couldn't parse into a string between bytes {start}..={end}: {error}\nBytes: `{bytes}`"

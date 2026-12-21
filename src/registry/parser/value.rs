@@ -4,7 +4,6 @@ use std::{
     sync::Arc,
 };
 
-use super::parser::{Parser, ReadValueError};
 use crate::prelude::*;
 
 macro_rules! get {
@@ -76,8 +75,18 @@ impl IdMap {
     }
 
     #[inline]
+    pub fn take_str(&mut self, id: &Identifier) -> Result<Arc<str>, GetError> {
+        get!(take self, id, Value::String(str) => str)
+    }
+
+    #[inline]
     pub fn get_id(&self, id: &Identifier) -> Result<Identifier, GetError> {
         get!(self, id, Value::Identifier(id) => id.clone())
+    }
+
+    #[inline]
+    pub fn take_id(&mut self, id: &Identifier) -> Result<Identifier, GetError> {
+        get!(take self, id, Value::Identifier(id) => id)
     }
 
     #[inline]

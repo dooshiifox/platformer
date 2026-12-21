@@ -1,4 +1,4 @@
-use crate::{game::level::format::IdMap, prelude::*};
+use crate::prelude::*;
 
 component!(
     /// Spikes that instantly kill the player.

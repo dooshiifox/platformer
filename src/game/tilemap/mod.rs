@@ -28,7 +28,7 @@ use bevy::{
     sprite_render::{AlphaMode2d, Material2d, Material2dPlugin},
 };
 
-use crate::{game::level::tilemap::tileset::Tileset, prelude::*};
+use crate::prelude::*;
 
 pub struct TilemapPlugin;
 impl Plugin for TilemapPlugin {
@@ -37,7 +37,10 @@ impl Plugin for TilemapPlugin {
 
         app.init_asset::<tileset::Tileset>()
             .register_asset_loader(tileset::TilesetLoader)
-            .add_plugins(Material2dPlugin::<TilemapMaterial>::default())
+            .add_plugins((
+                Material2dPlugin::<TilemapMaterial>::default(),
+                RegistryPlugin::<tileset::Tileset>::default(),
+            ))
             .add_systems(Update, Tilemap::update);
     }
 }

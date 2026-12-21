@@ -12,12 +12,40 @@ impl Plugin for TilesPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(place_tile::PlaceTilePlugin)
             .add_systems(OnEnterEditor, observe)
-            .add_systems(OnEnter(ToolState::Tiles), EditorGhostBlock::spawn)
+            .add_systems(
+                OnEnter(ToolState::Tiles),
+                (EditorGhostBlock::spawn, TilesUi::spawn),
+            )
             .add_systems(Update, EditorGhostBlock::update)
             .add_systems(OnExit(ToolState::Tiles), EditorGhostBlock::despawn)
             .add_observer(brush::stop_placing_blocks.run_in_editor());
     }
 }
+
+component!(
+    /// The tiles UI
+    pub struct TilesUi;
+);
+impl TilesUi {
+    fn spawn(mut commands: Commands, root: Single<Entity, With<super::EditorUi>>) {
+        commands
+            .spawn((
+                TilesUi,
+                Node {
+                    flex_grow: 1.,
+                    overflow: Overflow::scroll_y(),
+                    ..default()
+                },
+                ChildOf(*root),
+            ))
+            .with_children(|spawner| {});
+    }
+}
+
+resource!(
+    /// The tile to be drawn
+    pub struct DrawnTile(pub Identifier);
+);
 
 component!(
     /// A marker for the entity used to indicate where a block will be placed.

@@ -1,5 +1,5 @@
 use crate::{
-    game::level::{LevelParent, RoomParent, room::FgTiles, tilemap::Tilemap},
+    game::level::{LevelParent, RoomParent, room::FgTiles},
     prelude::*,
 };
 
@@ -9,7 +9,7 @@ impl Plugin for PlaceTilePlugin {
         app.add_message::<PlaceTileMessage>().add_systems(
             Update,
             PlaceTileMessage::process
-                .before(crate::game::level::tilemap::Tilemap::update)
+                .before(Tilemap::update)
                 .run_in_editor(),
         );
     }

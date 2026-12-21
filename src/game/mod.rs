@@ -4,6 +4,7 @@ pub mod editor;
 pub mod entity;
 pub mod level;
 pub mod player;
+pub mod tilemap;
 
 pub struct GamePlugin;
 impl Plugin for GamePlugin {
@@ -14,6 +15,7 @@ impl Plugin for GamePlugin {
             player::PlayerPlugin,
             editor::EditorPlugin,
             level::LevelPlugin,
+            tilemap::TilemapPlugin,
         ));
     }
 }
