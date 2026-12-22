@@ -1,5 +1,14 @@
+use std::any::TypeId;
+
 use crate::{
-    game::{editor::tools::entities::message::PlaceEntityMessage, level::LevelParent},
+    game::{
+        editor::tools::{
+            cursor::EditorCursorPos,
+            entities::{DrawnEntity, message::PlaceEntityMessage},
+        },
+        entity::SpawnArgs,
+        level::LevelParent,
+    },
     prelude::*,
     state::ToolState,
 };
@@ -22,13 +31,83 @@ pub fn observe(
     }
 }
 
-pub struct EditorGhostEntity {}
+#[derive(Component)]
+#[component(immutable)]
+pub(super) struct EditorGhostEntity(TypeId, IdMap);
 impl EditorGhostEntity {
-    pub fn spawn(world: &mut World) {}
+    pub fn spawn(world: &mut World) {
+        let selected = world.resource::<DrawnEntity>();
 
-    pub fn update() {}
+        Self::spawn_child(world, selected.0, selected.1.attrs.clone());
+    }
 
-    pub fn despawn() {}
+    fn spawn_child(world: &mut World, type_id: TypeId, attrs: IdMap) {
+        let Some(cursor_pos) = **world.resource::<EditorCursorPos>() else {
+            return;
+        };
+
+        let level = world
+            .query_filtered::<Entity, With<LevelParent>>()
+            .single(world)
+            .unwrap();
+        let parent = world
+            .spawn((
+                cursor_pos.tile_aligned(),
+                ChildOf(level),
+                EditorGhostEntity(type_id, attrs.clone()),
+            ))
+            .id();
+
+        let spawn = GameEntityRegistry::read()
+            .get_via_type_id(type_id)
+            .unwrap()
+            .spawn;
+        let args = SpawnArgs {
+            parent,
+            entity_id: 0,
+            pos: vec2(0., 0.),
+            attrs,
+            ghost: true,
+        };
+
+        spawn(world, args);
+    }
+
+    pub fn update_position(
+        commands: Commands,
+        cursor_pos: Res<EditorCursorPos>,
+        ghosts: Query<&mut Position, With<EditorGhostEntity>>,
+    ) {
+        let Some(cursor_pos) = **cursor_pos else {
+            Self::despawn(commands);
+            return;
+        };
+
+        for mut pos in ghosts {
+            *pos = cursor_pos.tile_aligned();
+        }
+    }
+
+    pub fn update_display(world: &mut World) {
+        let selected = world.resource::<DrawnEntity>().clone();
+
+        world.despawn_all_where::<&Self, ()>(|this| {
+            this.0 != selected.0 || this.1 != selected.1.attrs
+        });
+
+        let no_ghost_entities = world
+            .query_filtered::<(), With<Self>>()
+            .query(world)
+            .is_empty();
+        if !no_ghost_entities {
+            return;
+        }
+        Self::spawn_child(world, selected.0, selected.1.attrs.clone());
+    }
+
+    pub fn despawn(mut commands: Commands) {
+        commands.despawn_all::<With<EditorGhostEntity>>();
+    }
 }
 
 pub fn spawn_ghost_entity(_event: On<PointerEnter>, mut commands: Commands) {

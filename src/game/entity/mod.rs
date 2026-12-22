@@ -15,16 +15,37 @@ pub mod spikes;
 pub trait GameEntity: 'static {
     fn id() -> Identifier;
     fn icon(world: &mut World, parent: Entity, attrs: &IdMap);
-    fn spawn(world: &mut World, room_parent: Entity, game_entity_id: u64, pos: Vec2, attrs: &IdMap);
+    fn spawn(world: &mut World, args: SpawnArgs);
     fn encode() -> IdMap;
     fn editor_entries(world: &mut World) -> Vec<EditorEntity>;
+}
+
+pub struct SpawnArgs {
+    /// The entity to spawn as a child of.
+    pub parent: Entity,
+    /// A unique identifier for this entity
+    pub entity_id: u64,
+    /// The position relative to the room its in
+    pub pos: Vec2,
+    pub attrs: IdMap,
+    /// Whether this is an entity preview in the editor
+    pub ghost: bool,
+}
+impl SpawnArgs {
+    pub fn tint(&self) -> Color {
+        if self.ghost {
+            Color::srgba(1., 1., 1., 0.5)
+        } else {
+            Color::WHITE
+        }
+    }
 }
 
 pub struct GameEntityFn {
     pub name: &'static str,
     pub id: Identifier,
     pub icon: fn(&mut World, Entity, &IdMap),
-    pub spawn: fn(&mut World, Entity, u64, Vec2, &IdMap),
+    pub spawn: fn(&mut World, args: SpawnArgs),
     pub encode: fn() -> IdMap,
     pub editor_entries: fn(world: &mut World) -> Vec<EditorEntity>,
 }
@@ -59,16 +80,13 @@ macro_rules! game_entity {
                 ));
             }
 
-            fn spawn(
-                world: &mut World,
-                room_parent: Entity,
-                game_entity_id: u64,
-                pos: Vec2,
-                attrs: &IdMap,
-            ) {
-                let id: bevy::ecs::system::SystemId<InRef<'_, IdMap>, _> =
+            fn spawn(world: &mut World, args: SpawnArgs) {
+                let pos = args.pos;
+                let room_parent = args.parent;
+                let game_entity_id = args.entity_id;
+                let id: bevy::ecs::system::SystemId<In<SpawnArgs>, _> =
                     world.register_system($bundle);
-                let bundle = world.run_system_with(id, attrs).unwrap();
+                let bundle = world.run_system_with(id, args).unwrap();
 
                 world.spawn((
                     $crate::game::entity::GameEntityComponent {
@@ -174,7 +192,7 @@ pub struct GameEntityComponent {
     ty: TypeId,
 }
 
-pub fn spawn_entities(world: &mut World, room_parent: Entity, entities: &HashMap<u64, RoomEntity>) {
+pub fn spawn_entities(world: &mut World, room_parent: Entity, entities: HashMap<u64, RoomEntity>) {
     // Spawn all entities
     for (entity_id, entity_data) in entities {
         let lock = GAME_ENTITY_REGISTRY.read();
@@ -185,10 +203,13 @@ pub fn spawn_entities(world: &mut World, room_parent: Entity, entities: &HashMap
 
         (fns.spawn)(
             world,
-            room_parent,
-            *entity_id,
-            entity_data.pos,
-            &entity_data.attrs,
+            SpawnArgs {
+                parent: room_parent,
+                entity_id,
+                pos: entity_data.pos,
+                attrs: entity_data.attrs,
+                ghost: false,
+            },
         )
     }
 }

@@ -266,28 +266,22 @@ impl EditorGhostBlock {
     }
 
     pub fn update(
-        mut commands: Commands,
+        commands: Commands,
         cursor_pos: Res<EditorCursorPos>,
-        mut existing_ghosts: Query<(Entity, &mut Position), With<EditorGhostBlock>>,
+        mut existing_ghosts: Query<&mut Position, With<EditorGhostBlock>>,
     ) {
         let Some(cursor_pos) = **cursor_pos else {
-            Self::despawn_internal(&mut commands, existing_ghosts.iter().map(|x| x.0));
+            Self::despawn(commands);
             return;
         };
 
-        for (_, mut pos) in existing_ghosts.iter_mut() {
+        for mut pos in &mut existing_ghosts {
             *pos = cursor_pos.tile_aligned();
         }
     }
 
-    pub fn despawn(mut commands: Commands, existing_ghosts: Query<Entity, With<EditorGhostBlock>>) {
-        Self::despawn_internal(&mut commands, existing_ghosts.iter());
-    }
-
-    fn despawn_internal(commands: &mut Commands, existing_ghosts: impl Iterator<Item = Entity>) {
-        for entity in existing_ghosts {
-            commands.entity(entity).despawn();
-        }
+    pub fn despawn(mut commands: Commands) {
+        commands.despawn_all::<With<EditorGhostBlock>>();
     }
 }
 

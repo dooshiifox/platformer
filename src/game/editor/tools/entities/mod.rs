@@ -33,7 +33,8 @@ impl Plugin for EntitiesPlugin {
                 Update,
                 (
                     ui::EntitiesButton::update_selection,
-                    place::EditorGhostEntity::update,
+                    place::EditorGhostEntity::update_position,
+                    place::EditorGhostEntity::update_display,
                 )
                     .run_in_state(ToolState::Entities),
             )
@@ -45,5 +46,5 @@ impl Plugin for EntitiesPlugin {
 }
 
 /// The entity to be placed
-#[derive(Resource, Reflect, Debug, PartialEq)]
+#[derive(Resource, Reflect, Debug, PartialEq, Clone)]
 pub struct DrawnEntity(pub TypeId, pub EditorEntity);

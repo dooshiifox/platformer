@@ -170,7 +170,7 @@ impl Room {
         world
             .entity_mut(fg_tiles)
             .insert(Collider::grid(default(), tiles));
-        crate::game::entity::spawn_entities(world, room_parent, &self.entities);
+        crate::game::entity::spawn_entities(world, room_parent, self.entities.clone());
     }
 }
 

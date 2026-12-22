@@ -2,7 +2,7 @@ pub use crate::{
     component,
     game::{
         editor::picking::PickableRegion,
-        entity::{EditorEntity, GameEntity, GameEntityRegistry},
+        entity::{EditorEntity, GameEntity, GameEntityRegistry, SpawnArgs},
         level::Level,
         player::Player,
         tilemap::{Tilemap, tileset::Tileset},

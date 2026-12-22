@@ -1,7 +1,10 @@
 use std::any::TypeId;
 
 use crate::{
-    game::level::{LevelParent, RoomParent, room::RoomEntity},
+    game::{
+        entity::SpawnArgs,
+        level::{LevelParent, RoomParent, room::RoomEntity},
+    },
     prelude::*,
 };
 
@@ -84,7 +87,16 @@ impl PlaceEntityMessage {
         drop(level);
 
         for (func, parent, id, pos, attrs) in to_spawn {
-            func(world, parent, id, pos, &attrs);
+            func(
+                world,
+                SpawnArgs {
+                    parent,
+                    entity_id: id,
+                    pos,
+                    attrs,
+                    ghost: false,
+                },
+            );
         }
     }
 }

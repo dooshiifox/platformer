@@ -14,16 +14,15 @@ game_entity!(
             ..default()
         }
     },
-    bundle: |InRef(_attrs): InRef<IdMap>, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<ColorMaterial>>| {
-        let mesh = meshes.add(bevy::prelude::Rectangle::new(TILE_SIZE_F, 3.));
-        let material = materials.add(Color::srgb(1., 0.2, 0.2));
-
+    bundle: |In(args): In<SpawnArgs>, asset_server: Res<AssetServer>| {
         (
             Spikes,
-            Mesh2d(mesh),
-            MeshMaterial2d(material),
-            SpriteOffset(Position::new(vec2(0., -2.5))),
-            Collider::rectangle(TILE_SIZE_F, 3.).offset(vec2(0., -2.)),
+            Sprite {
+                image: asset_server.load("spikes.png"),
+                color: args.tint(),
+                ..default()
+            },
+            Collider::rectangle(TILE_SIZE_F, 3.).offset(vec2(0., -2.5)),
             KillCollision,
         )
     },
