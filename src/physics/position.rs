@@ -1,5 +1,5 @@
 use crate::prelude::*;
-use std::ops::{Add, AddAssign, Div, Neg, Sub};
+use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub};
 
 pub struct PositionPlugin;
 impl Plugin for PositionPlugin {
@@ -50,6 +50,9 @@ pub trait Pos: Sized {
     }
     fn length(self) -> f32 {
         self.as_raw().length()
+    }
+    fn distance(self, other: impl Pos) -> f32 {
+        self.as_raw().distance(other.as_raw())
     }
 }
 
@@ -123,6 +126,10 @@ impl GlobalPosition {
                 transform.translation =
                     (position + offset.cloned().unwrap_or_default().0.0).extend(depth);
             });
+    }
+
+    pub fn into_position(self) -> Position {
+        Position(self.0)
     }
 }
 
@@ -217,6 +224,13 @@ macro_rules! pos {
 
             fn div(self, rhs: f32) -> Self::Output {
                 Self(self.0 / rhs)
+            }
+        }
+        impl Mul<f32> for $ty {
+            type Output = Self;
+
+            fn mul(self, rhs: f32) -> Self::Output {
+                Self(self.0 * rhs)
             }
         }
 

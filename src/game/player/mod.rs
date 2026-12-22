@@ -1,3 +1,5 @@
+pub mod grapple;
+
 use bevy::input::common_conditions::input_just_pressed;
 
 use crate::prelude::*;
@@ -5,7 +7,8 @@ use crate::prelude::*;
 pub struct PlayerPlugin;
 impl Plugin for PlayerPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(RespawnTimer::default())
+        app.add_plugins(grapple::GrapplePlugin)
+            .insert_resource(RespawnTimer::default())
             .add_systems(
                 OnLevelLoaded,
                 Player::spawn.after(super::level::spawn_level),

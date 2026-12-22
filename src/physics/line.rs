@@ -11,10 +11,35 @@ impl Line {
     }
 
     pub fn closest_point(self, point: Position) -> Position {
-        let v = self.end - self.start;
-        let t = (point - self.start).as_raw().dot(v.as_raw()) / v.as_raw().dot(v.as_raw());
+        let v = (self.end - self.start).as_raw();
+        let t = (point - self.start).as_raw().dot(v) / v.dot(v);
         let t = t.clamp(0., 1.);
-        self.start + v.as_raw() * t
+        self.start + v * t
+    }
+
+    pub fn length(self) -> f32 {
+        self.start.distance(self.end)
+    }
+
+    pub fn intersection_iterative(self, collider: &impl AnyCollider) -> bool {
+        // optimisation path: their aabbs dont overlap
+        if !self.aabb().intersects_rect(collider.aabb()) {
+            return false;
+        }
+
+        // step one unit at a time along the line.
+        let v = self.end - self.start;
+        let len = self.length();
+        for i in 0..(len.ceil() as i32) {
+            let t = (i as f32 / len).clamp(0., 1.);
+            let check = self.start + v * t;
+            if collider.intersects_point(check.as_raw()) {
+                return true;
+            }
+        }
+
+        // didnt intersect in the loop
+        false
     }
 }
 impl AnyCollider for Line {

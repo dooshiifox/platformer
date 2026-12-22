@@ -30,7 +30,7 @@ component!(
     pub struct SolidCollision;
 );
 component!(
-    /// Collision that doesn't move.
+    /// Collision that detects when a player has entered it.
     pub struct DetectionCollision;
 );
 component!(

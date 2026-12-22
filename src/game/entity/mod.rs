@@ -10,6 +10,7 @@ use bevy::utils::TypeIdHashMap;
 
 use crate::{game::level::room::RoomEntity, prelude::*};
 
+pub mod grapple_spot;
 pub mod spikes;
 
 pub trait GameEntity: 'static {
@@ -123,6 +124,7 @@ static GAME_ENTITY_REGISTRY: LazyLock<RwLock<GameEntityRegistry>> =
 impl GameEntityRegistry {
     pub fn register_all() {
         Self::register::<spikes::Spikes>();
+        Self::register::<grapple_spot::GrappleSpot>();
     }
 
     pub fn register<T: GameEntity>() {

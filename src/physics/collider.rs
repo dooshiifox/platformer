@@ -67,6 +67,27 @@ impl Collider {
             shapes: smallvec![Shape::grid(bottom_left, tiles)],
         }
     }
+
+    pub fn point(point: Vec2) -> Self {
+        Self {
+            shapes: smallvec![Shape::point(point)],
+        }
+    }
+}
+macro_rules! collider_edge {
+    ($self:ident $ord:ident $func:ident) => {
+        $self
+            .shapes
+            .iter()
+            .fold::<Option<f32>, _>(None, |acc, x| {
+                let v = x.$func();
+                Some(match acc {
+                    None => v,
+                    Some(acc) => acc.$ord(v),
+                })
+            })
+            .expect("why werent there any shapes in this collider")
+    };
 }
 impl AnyCollider for Collider {
     fn render(&self, gizmos: &mut Gizmos, color: Color) {
@@ -76,16 +97,16 @@ impl AnyCollider for Collider {
     }
 
     fn top(&self) -> f32 {
-        self.shapes.iter().fold(0., |acc, x| acc.max(x.top()))
+        collider_edge!(self max top)
     }
     fn bottom(&self) -> f32 {
-        self.shapes.iter().fold(0., |acc, x| acc.min(x.bottom()))
+        collider_edge!(self min bottom)
     }
     fn left(&self) -> f32 {
-        self.shapes.iter().fold(0., |acc, x| acc.min(x.left()))
+        collider_edge!(self min left)
     }
     fn right(&self) -> f32 {
-        self.shapes.iter().fold(0., |acc, x| acc.max(x.right()))
+        collider_edge!(self max right)
     }
 
     fn offset(&self, offset: Vec2) -> Self {
@@ -136,11 +157,15 @@ impl Shape {
     pub fn grid(bottom_left: Position, tiles: Tiles) -> Self {
         Self::Grid(Grid::new(bottom_left, tiles))
     }
+
+    pub fn point(point: Vec2) -> Self {
+        Self::Point(point)
+    }
 }
 
 impl AnyCollider for Vec2 {
     fn render(&self, gizmos: &mut Gizmos, color: Color) {
-        gizmos.rect_2d(*self, Vec2::ONE, color);
+        gizmos.circle_2d(*self, 0.5, color);
     }
 
     fn top(&self) -> f32 {

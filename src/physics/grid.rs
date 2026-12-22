@@ -191,7 +191,7 @@ impl AnyCollider for Grid {
         self.check(Position::new(point))
     }
 
-    fn intersects_line(&self, _line: Line) -> bool {
-        todo!()
+    fn intersects_line(&self, line: Line) -> bool {
+        line.intersection_iterative(self)
     }
 }

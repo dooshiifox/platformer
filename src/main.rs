@@ -11,6 +11,7 @@
 #![feature(nonzero_internals)]
 #![feature(str_as_str)]
 #![feature(integer_widen_truncate)]
+#![feature(anonymous_lifetime_in_impl_trait)]
 
 pub mod debug;
 pub mod game;

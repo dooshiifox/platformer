@@ -31,7 +31,7 @@ fn render_gizmos(
         } else if detector.is_some() {
             Color::srgb(1., 0., 1.)
         } else {
-            Color::srgb(0., 0., 0.)
+            Color::srgb(0., 1., 1.)
         };
 
         collider
