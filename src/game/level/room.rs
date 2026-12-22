@@ -4,7 +4,8 @@ use crate::prelude::*;
 
 #[derive(Debug, Reflect, Clone, PartialEq, InspectorOptions)]
 pub struct RoomEntity {
-    pub ty: Identifier,
+    pub id: Identifier,
+    /// The position of this entity relative to the bottom-left of its room.
     pub pos: Vec2,
     pub attrs: IdMap,
 }

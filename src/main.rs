@@ -10,6 +10,7 @@
 #![feature(sync_nonpoison)]
 #![feature(nonzero_internals)]
 #![feature(str_as_str)]
+#![feature(integer_widen_truncate)]
 
 pub mod debug;
 pub mod game;

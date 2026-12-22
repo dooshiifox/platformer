@@ -11,8 +11,7 @@ use crate::{
 };
 
 pub fn spawn_ghost_block(_event: On<PointerEnter>, mut commands: Commands) {
-    let system = commands.register_system(EditorGhostBlock::spawn);
-    commands.run_system(system);
+    commands.run_system_cached(EditorGhostBlock::spawn);
 }
 
 pub fn start_placing_blocks(

@@ -125,7 +125,7 @@ fn write_room(room: &Room, writer: &mut Vec<u8>) {
                     let mut data = entity.attrs.clone();
 
                     data.insert(ENTITY_INDEX_ID, Value::U64(*id));
-                    data.insert(ENTITY_TYPE_ID, Value::Identifier(entity.ty.clone()));
+                    data.insert(ENTITY_TYPE_ID, Value::Identifier(entity.id.clone()));
                     data.insert(ENTITY_POSITION_ID, Value::Vec2(entity.pos));
 
                     data
@@ -178,7 +178,7 @@ pub async fn parse_room<'a>(parser: &mut Parser<'a>) -> Result<Room, ParseLevelE
             Ok((
                 id,
                 RoomEntity {
-                    ty,
+                    id: ty,
                     pos,
                     attrs: entity,
                 },

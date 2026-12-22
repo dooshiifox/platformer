@@ -87,7 +87,7 @@ pub fn spawn_menu(mut commands: Commands, fonts: Res<TextFonts>) {
         room.entities.insert(
             1,
             RoomEntity {
-                ty: Identifier::const_vanilla("spikes"),
+                id: Identifier::const_vanilla("spikes"),
                 pos: vec2(0., 40.),
                 attrs: default(),
             },
@@ -95,7 +95,7 @@ pub fn spawn_menu(mut commands: Commands, fonts: Res<TextFonts>) {
         room.entities.insert(
             2,
             RoomEntity {
-                ty: Identifier::const_vanilla("spikes"),
+                id: Identifier::const_vanilla("spikes"),
                 pos: vec2(16., 40.),
                 attrs: default(),
             },

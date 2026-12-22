@@ -86,8 +86,7 @@ macro_rules! game_entity {
             }
 
             fn editor_entries(world: &mut World) -> Vec<EditorEntity> {
-                let id: bevy::ecs::system::SystemId<(), _> = world.register_system($editor_entries);
-                world.run_system(id).unwrap()
+                world.run_system_cached($editor_entries).unwrap()
             }
         }
     };
@@ -143,6 +142,10 @@ impl GameEntityRegistry {
         GAME_ENTITY_REGISTRY.read()
     }
 
+    pub fn get_via_type_id(&self, type_id: TypeId) -> Option<&GameEntityFn> {
+        self.0.get(&type_id)
+    }
+
     /// Get a list of IDs and the entry key they correspond to.
     ///
     /// If two IDs collide, the one chosen is random.
@@ -175,8 +178,8 @@ pub fn spawn_entities(world: &mut World, room_parent: Entity, entities: &HashMap
     // Spawn all entities
     for (entity_id, entity_data) in entities {
         let lock = GAME_ENTITY_REGISTRY.read();
-        let Some((_, fns)) = find_from_id!(lock.0 => &entity_data.ty) else {
-            warn!("Unknown entity type `{}`", &entity_data.ty);
+        let Some((_, fns)) = find_from_id!(lock.0 => &entity_data.id) else {
+            warn!("Unknown entity type `{}`", &entity_data.id);
             continue;
         };
 

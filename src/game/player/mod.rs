@@ -342,8 +342,7 @@ impl Player {
         respawn_timer: Res<RespawnTimer>,
     ) {
         if level_state.get() == &LevelState::Respawning && respawn_timer.is_finished() {
-            let system = commands.register_system(Self::spawn);
-            commands.run_system(system);
+            commands.run_system_cached(Self::spawn);
             set_level_state.set(LevelState::Playing);
         }
     }
