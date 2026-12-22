@@ -16,7 +16,6 @@ use crate::{
 
 const MINIMUM_SUPPORTED_FORMAT: u32 = 1;
 const LATEST_SUPPORTED_FORMAT: u32 = 1;
-const GAME_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 impl LevelMetadata {
     /// Parse the metadata of a level file.
