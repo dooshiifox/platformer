@@ -63,7 +63,7 @@ impl PlaceEntityMessage {
 
             let registry = GameEntityRegistry::read();
             let about = registry.get_via_type_id(place_entity.type_id).unwrap();
-            let entity_pos = (place_entity.pos - room.bottom_left.center_position()).as_raw();
+            let entity_pos = (place_entity.pos - room.bottom_left.bottom_left_position()).as_raw();
             room.entities.insert(
                 entity_id,
                 RoomEntity {

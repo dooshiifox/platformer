@@ -256,7 +256,7 @@ impl EditorGhostBlock {
         let material = materials.add(Color::srgba(1., 1., 1., 0.1));
 
         commands.spawn((
-            cursor_pos.tile_aligned(),
+            cursor_pos.tile_aligned_center(),
             Depth::FgTileGhostBlock,
             Mesh2d(mesh),
             MeshMaterial2d::<ColorMaterial>(material),
@@ -276,7 +276,7 @@ impl EditorGhostBlock {
         };
 
         for mut pos in &mut existing_ghosts {
-            *pos = cursor_pos.tile_aligned();
+            *pos = cursor_pos.tile_aligned_center();
         }
     }
 

@@ -37,14 +37,14 @@ impl<'w> LevelResMut<'w> {
         self.levels.get(handle)
     }
 
-    pub fn get_mut(&mut self) -> Option<bevy::asset::AssetMut<Level>> {
+    pub fn get_mut(&mut self) -> Option<bevy::asset::AssetMut<'_, Level>> {
         self.get_mut_handle(&self.handle()?)
     }
 
     pub fn get_mut_handle(
         &mut self,
         handle: impl Into<AssetId<Level>>,
-    ) -> Option<bevy::asset::AssetMut<Level>> {
+    ) -> Option<bevy::asset::AssetMut<'_, Level>> {
         self.levels.get_mut(handle)
     }
 }

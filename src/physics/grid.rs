@@ -107,7 +107,7 @@ impl Grid {
     }
 
     pub fn top_right(&self) -> Position {
-        self.bottom_left + self.tiles.size
+        self.bottom_left + self.tiles.size.top_right_position()
     }
 }
 
@@ -118,7 +118,7 @@ impl AnyCollider for Grid {
                 let coords = TileCoords(ivec2(x, y));
                 if self.tiles.check(coords) {
                     gizmos.rect_2d(
-                        (self.bottom_left + coords).as_raw(),
+                        (self.bottom_left + coords.as_pixels().as_vec2()).as_raw(),
                         vec2(7.75, 7.75),
                         color,
                     );

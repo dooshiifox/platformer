@@ -33,7 +33,7 @@ pub fn spawn_grid(
 ) {
     let size = TileCoords(ivec2(1, 1));
     let mesh = meshes.add(bevy::shape::Rectangle::from_size(
-        size.center_position().as_raw(),
+        size.as_pixels().as_vec2(),
     ));
     let material = materials.add(GridMaterial {
         unit_size: physical_size_of_one_unit(camera.1, camera.0),

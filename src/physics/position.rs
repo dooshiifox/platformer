@@ -36,8 +36,8 @@ pub trait Pos: Sized {
         self.to_pixel().as_ivec2()
     }
 
-    fn tile_aligned(self) -> Self {
-        Self::new((self.as_raw() / TILE_SIZE_F).round() * TILE_SIZE_F)
+    fn tile_aligned_center(self) -> Self {
+        Self::from_tile_center(self.to_tile_coords())
     }
     fn from_tile_center(tile: TileCoords) -> Self {
         Self::new((tile.0 * TILE_SIZE_I).as_vec2())
@@ -160,6 +160,10 @@ pub struct Position(Vec2);
 #[derive(Default, PartialEq, Eq, Clone, Copy, Reflect, Debug, Hash, Deref, DerefMut)]
 pub struct TileCoords(pub IVec2);
 impl TileCoords {
+    pub fn as_pixels(&self) -> IVec2 {
+        self.0 * TILE_SIZE_I
+    }
+
     pub fn center_position(self) -> Position {
         Position::from_tile_center(self)
     }
@@ -177,13 +181,6 @@ impl Sub for TileCoords {
 
     fn sub(self, rhs: Self) -> Self::Output {
         Self(self.0 - rhs.0)
-    }
-}
-impl Add<TileCoords> for Position {
-    type Output = Position;
-
-    fn add(self, rhs: TileCoords) -> Self::Output {
-        self + rhs.center_position()
     }
 }
 

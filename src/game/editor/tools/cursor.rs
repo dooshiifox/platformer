@@ -6,7 +6,8 @@ impl Plugin for EditorCursorPlugin {
         app.insert_resource(EditorCursorPos(None))
             .insert_resource(PrevEditorCursorPos(None))
             .add_systems(OnEnterEditor, observe)
-            .add_systems(Last, EditorCursorPos::update);
+            .add_systems(Update, EditorCursorPos::debug_show_position)
+            .add_systems(Last, EditorCursorPos::update_prev_cursor);
     }
 }
 
@@ -32,8 +33,19 @@ impl EditorCursorPos {
         **cursor_pos = None;
     }
 
-    pub fn update(cursor_pos: Res<EditorCursorPos>, mut last_frame: ResMut<PrevEditorCursorPos>) {
+    pub fn update_prev_cursor(
+        cursor_pos: Res<EditorCursorPos>,
+        mut last_frame: ResMut<PrevEditorCursorPos>,
+    ) {
         **last_frame = **cursor_pos;
+    }
+
+    fn debug_show_position(this: Res<EditorCursorPos>, mut gizmos: Gizmos) {
+        let Some(pos) = **this else {
+            return;
+        };
+
+        gizmos.cross_2d(pos.to_pixel(), 0.5, Color::srgba(1., 1., 0.5, 1.));
     }
 }
 

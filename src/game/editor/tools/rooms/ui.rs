@@ -51,7 +51,7 @@ impl RoomsUi {
         buttons: Query<(Entity, &RoomsButton)>,
         mut state: ResMut<super::SelectedRoom>,
         level: LevelRes,
-        mut camera: Single<&mut Transform, With<Camera>>,
+        mut camera: Single<&mut Transform, With<crate::ui::Ui>>,
         // mut zoom: ResMut<crate::ui::Zoom>,
     ) {
         let selected = buttons.get(ev.value).unwrap().1;

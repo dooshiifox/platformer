@@ -134,7 +134,7 @@ impl Room {
                 Name::new(self.name.to_string()),
                 super::RoomParent(id),
                 ChildOf(level_parent),
-                Position::from_tile_bottom_left(self.bottom_left()),
+                self.bottom_left().bottom_left_position(),
             ))
             .id();
 
@@ -160,8 +160,7 @@ impl Room {
                 ChildOf(room_parent),
                 Position::default(),
                 // center it relative to the parent (so the tiles mesh is also centered).
-                // for weird reasons we need to move it over half a tile
-                SpriteOffset(self.size.center_position() / 2. - Vec2::splat(TILE_SIZE_F / 2.)),
+                SpriteOffset(self.size.center_position() / 2.),
                 SolidCollision,
                 Depth::FgTile,
             ))
@@ -177,9 +176,10 @@ impl Room {
             }
         }
 
-        world
-            .entity_mut(fg_tiles)
-            .insert(Collider::grid(default(), tiles));
+        world.entity_mut(fg_tiles).insert(Collider::grid(
+            Position::new(Vec2::splat(TILE_SIZE_F / 2.)),
+            tiles,
+        ));
         crate::game::entity::spawn_entities(world, room_parent, self.entities.clone());
     }
 }

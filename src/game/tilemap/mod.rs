@@ -160,7 +160,7 @@ impl Tilemap {
         let tile_data = images.add(tile_data_image);
 
         let mesh = meshes.add(bevy::shape::Rectangle::from_size(
-            tilemap.size.center_position().as_raw(),
+            tilemap.size.as_pixels().as_vec2(),
         ));
 
         let material = materials.add(TilemapMaterial {

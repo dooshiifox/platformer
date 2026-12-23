@@ -52,7 +52,7 @@ impl EditorGhostEntity {
             .unwrap();
         let parent = world
             .spawn((
-                cursor_pos.tile_aligned(),
+                cursor_pos.tile_aligned_center(),
                 ChildOf(level),
                 EditorGhostEntity(type_id, attrs.clone()),
             ))
@@ -84,7 +84,7 @@ impl EditorGhostEntity {
         };
 
         for mut pos in ghosts {
-            *pos = cursor_pos.tile_aligned();
+            *pos = cursor_pos.tile_aligned_center();
         }
     }
 
@@ -125,7 +125,7 @@ pub fn place_entity(
     let pos: Position = event.hit.position.unwrap().xy().into();
 
     message.write(PlaceEntityMessage {
-        pos: pos.tile_aligned(),
+        pos: pos.tile_aligned_center(),
         type_id: selected.0,
         attrs: selected.1.attrs.clone(),
     });
