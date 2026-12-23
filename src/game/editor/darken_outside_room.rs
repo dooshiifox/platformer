@@ -26,8 +26,8 @@ component!(
 
 pub fn spawn_material(
     mut commands: Commands,
-    level: Single<(Entity, &LevelParent)>,
-    levels: Res<Assets<Level>>,
+    level_root: Single<Entity, With<LevelParent>>,
+    level: LevelRes,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<DarkenOutsideRoomMaterial>>,
     mut shader_buffers: ResMut<Assets<ShaderBuffer>>,
@@ -37,8 +37,7 @@ pub fn spawn_material(
         size.to_pixel_position().as_raw(),
     ));
 
-    let level_entity = level.0;
-    let Some(level): Option<&Level> = levels.get(&level.1.0) else {
+    let Some(level) = level.get() else {
         return;
     };
     let rooms = level
@@ -51,7 +50,7 @@ pub fn spawn_material(
     let material = materials.add(DarkenOutsideRoomMaterial { rooms });
 
     commands.spawn((
-        ChildOf(level_entity),
+        ChildOf(*level_root),
         EditorDarkenOutsideRoom,
         Mesh2d(mesh),
         MeshMaterial2d(material),
@@ -77,26 +76,25 @@ pub fn update_material(
     entities: Query<(&MeshMaterial2d<DarkenOutsideRoomMaterial>,), With<EditorDarkenOutsideRoom>>,
     materials: Res<Assets<DarkenOutsideRoomMaterial>>,
     mut shader_buffers: ResMut<Assets<ShaderBuffer>>,
-    level: Single<&LevelParent>,
-    levels: Res<Assets<Level>>,
+    level: LevelRes,
     mut prev_rooms: Local<Vec<IVec4>>,
     mut asset_events: MessageReader<AssetEvent<Level>>,
 ) {
-    if !asset_events.read().any(|e| {
+    let level_changed = asset_events.read().any(|e| {
         matches!(
             e,
             AssetEvent::Modified {
                 id
-            } if id == &level.0.id()
+            } if level.state.level().is_some_and(|handle| &handle.id() == id)
         )
-    }) && !prev_rooms.is_empty()
-    {
+    });
+    asset_events.clear();
+    if !level_changed && !prev_rooms.is_empty() {
         // no changes to the rooms
         return;
     }
-    asset_events.clear();
 
-    let Some(level): Option<&Level> = levels.get(&level.0) else {
+    let Some(level) = level.get() else {
         return;
     };
     let rooms = level

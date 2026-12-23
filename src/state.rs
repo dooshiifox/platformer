@@ -26,6 +26,14 @@ pub enum GameState {
         handle: Handle<Level>,
     },
 }
+impl GameState {
+    pub fn level(&self) -> Option<Handle<Level>> {
+        match self {
+            GameState::MainMenu => None,
+            GameState::Level { handle, .. } => Some(handle.clone()),
+        }
+    }
+}
 
 #[derive(SubStates, Clone, PartialEq, Eq, Hash, Debug, Default, Reflect)]
 #[source(GameState = GameState::Level { .. })]

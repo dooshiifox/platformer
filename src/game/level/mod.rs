@@ -1,5 +1,6 @@
 pub mod parse;
 pub mod room;
+pub mod system;
 
 use bevy::asset::{AssetLoader, AssetPath, AsyncWriteExt, saver::AssetSaver};
 
@@ -25,18 +26,18 @@ pub fn progress_from_loading(
     levels: Res<Assets<Level>>,
     mut previous_loaded: Local<Option<Handle<Level>>>,
 ) {
-    let GameState::Level { handle, .. } = &**game_state else {
+    let Some(handle) = game_state.level() else {
         *previous_loaded = None;
         return;
     };
-    if previous_loaded.as_ref().is_some_and(|x| x == handle) {
+    if previous_loaded.as_ref().is_some_and(|x| x == &handle) {
         // same level as last frame
         return;
     }
-    if levels.get(handle).is_none() {
+    if levels.get(&handle).is_none() {
         return;
     };
-    *previous_loaded = Some(handle.clone());
+    *previous_loaded = Some(handle);
 
     level_state.set(LevelState::Playing);
 }
@@ -45,17 +46,17 @@ pub fn progress_from_loading(
 pub struct Level {
     pub metadata: LevelMetadata,
 
-    pub rooms: HashMap<u32, room::Room>,
+    pub rooms: HashMap<RoomId, room::Room>,
 }
 impl Level {
-    pub fn room_at(&self, pos: Position) -> Option<(u32, &room::Room)> {
+    pub fn room_at(&self, pos: Position) -> Option<(RoomId, &room::Room)> {
         self.rooms
             .iter()
             .find(|(_id, room)| room.contains_position(pos))
             .map(|(id, room)| (*id, room))
     }
 
-    pub fn room_at_mut(&mut self, pos: Position) -> Option<(u32, &mut room::Room)> {
+    pub fn room_at_mut(&mut self, pos: Position) -> Option<(RoomId, &mut room::Room)> {
         self.rooms
             .iter_mut()
             .find(|(_id, room)| room.contains_position(pos))
@@ -139,22 +140,20 @@ component!(
 );
 component!(
     /// The root of a whole room.
-    pub struct RoomParent(pub u32);
+    pub struct RoomParent(pub RoomId);
 );
 
-pub fn spawn_level(world: &mut World) {
-    let state = world.resource::<State<GameState>>().get();
-    let levels = world.resource::<Assets<Level>>();
-    let GameState::Level { handle, .. } = state else {
+pub fn spawn_level(world: &mut World, system_state: &mut bevy::ecs::system::SystemState<LevelRes>) {
+    let level_res = system_state.get(world).unwrap();
+    let Some(handle) = level_res.handle() else {
         return;
     };
-    let Some(level): Option<&Level> = levels.get(handle) else {
+    let state = level_res.state.clone();
+    let Some(level) = level_res.get_handle(&handle).cloned() else {
         return;
     };
 
-    let handle = handle.clone();
-    let state = state.clone();
-    let level = level.clone();
+    drop(level_res);
 
     let level_parent = world
         .spawn((
@@ -162,7 +161,7 @@ pub fn spawn_level(world: &mut World) {
             Transform::default(),
             InheritedVisibility::default(),
             LevelParent(handle),
-            DespawnOnExit(state.clone()),
+            DespawnOnExit(state),
         ))
         .id();
 

@@ -24,23 +24,19 @@ fn save_keybinds_pressed(keyboard: Res<ButtonInput<KeyCode>>) -> bool {
         && keyboard.any_just_pressed([KeyCode::Tab, KeyCode::KeyS])
 }
 
-fn save_level(
-    levels: Res<Assets<Level>>,
-    state: Res<State<GameState>>,
-    asset_server: Res<AssetServer>,
-) {
+fn save_level(level: LevelRes, asset_server: Res<AssetServer>) {
     info!("Saving level...");
 
-    let GameState::Level { handle, .. } = &**state else {
+    let Some(handle) = level.handle() else {
         warn!("couldn't save as we arent in the level state");
         return;
     };
-    let Some(level): Option<&Level> = levels.get(handle) else {
+    let Some(level) = level.get_handle(&handle) else {
         warn!("couldn't save as no info for the level was found");
         return;
     };
 
-    let Some(path) = asset_server.get_path(handle) else {
+    let Some(path) = asset_server.get_path(&handle) else {
         warn!("couldn't save as no path was found for this level");
         return;
     };

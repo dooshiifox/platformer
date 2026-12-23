@@ -37,6 +37,7 @@ use crate::{prelude::*, state::ToolState};
 
 pub mod cursor;
 pub mod entities;
+pub mod rooms;
 pub mod tiles;
 
 pub struct ToolsPlugin;
@@ -46,6 +47,7 @@ impl Plugin for ToolsPlugin {
             cursor::EditorCursorPlugin,
             tiles::TilesPlugin,
             entities::EntitiesPlugin,
+            rooms::RoomsPlugin,
         ))
         .add_systems(OnEnterEditor, EditorUi::spawn)
         .add_systems(

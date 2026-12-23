@@ -3,7 +3,7 @@ use std::any::TypeId;
 use crate::{
     game::{
         entity::SpawnArgs,
-        level::{LevelParent, RoomParent, room::RoomEntity},
+        level::{RoomParent, room::RoomEntity},
     },
     prelude::*,
 };
@@ -27,21 +27,18 @@ impl PlaceEntityMessage {
         world: &mut World,
         system_state: &mut bevy::ecs::system::SystemState<(
             MessageReader<PlaceEntityMessage>,
-            ResMut<Assets<Level>>,
-            Single<&LevelParent>,
+            LevelResMut,
             Query<(Entity, &RoomParent)>,
         )>,
     ) {
         // my ide cant infer this type for some reason
-        let (mut messages, mut levels, level, rooms): (
+        let (mut messages, mut level, rooms): (
             MessageReader<PlaceEntityMessage>,
-            ResMut<Assets<Level>>,
-            Single<&LevelParent>,
+            LevelResMut,
             Query<(Entity, &RoomParent)>,
         ) = system_state.get_mut(world).unwrap();
 
-        let Some(mut level): Option<bevy::asset::AssetMut<'_, Level>> = levels.get_mut(&level.0)
-        else {
+        let Some(mut level) = level.get_mut() else {
             return;
         };
 

@@ -3,7 +3,11 @@ pub use crate::{
     game::{
         editor::picking::PickableRegion,
         entity::{EditorEntity, GameEntity, GameEntityRegistry, SpawnArgs},
-        level::Level,
+        level::{
+            Level,
+            room::RoomId,
+            system::{LevelRes, LevelResMut},
+        },
         player::Player,
         tilemap::{Tilemap, tileset::Tileset},
     },

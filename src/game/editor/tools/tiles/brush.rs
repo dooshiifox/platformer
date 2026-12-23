@@ -1,10 +1,7 @@
 use crate::{
-    game::{
-        editor::tools::{
-            cursor::PrevEditorCursorPos,
-            tiles::{EditorGhostBlock, place_tile::PlaceTileMessage},
-        },
-        level::LevelParent,
+    game::editor::tools::{
+        cursor::PrevEditorCursorPos,
+        tiles::{EditorGhostBlock, place_tile::PlaceTileMessage},
     },
     prelude::*,
     state::ToolState,
@@ -16,8 +13,7 @@ pub fn spawn_ghost_block(_event: On<PointerEnter>, mut commands: Commands) {
 
 pub fn start_placing_blocks(
     event: On<PointerPress>,
-    levels: Res<Assets<Level>>,
-    level: Single<&LevelParent>,
+    level: LevelRes,
     selected: Res<super::DrawnTile>,
     mut state: ResMut<NextState<EditState>>,
     mut writer: MessageWriter<PlaceTileMessage>,
@@ -27,7 +23,7 @@ pub fn start_placing_blocks(
     }
     let pos: Position = event.hit.position.unwrap().xy().into();
 
-    let Some(level): Option<&Level> = levels.get(&level.0) else {
+    let Some(level) = level.get() else {
         return;
     };
     // is the item below the cursor part of a room?

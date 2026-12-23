@@ -84,9 +84,9 @@ pub async fn parse_level<'a>(
     meta: LevelMetadata,
 ) -> Result<Level, ParseLevelError> {
     // read all the rooms
-    let mut rooms: HashMap<u32, Room> = default();
+    let mut rooms: HashMap<RoomId, Room> = default();
     // A 0 indicates the end of the room list
-    while let Ok(room_id) = u32::read(parser).await
+    while let Ok(room_id) = RoomId::read(parser).await
         && room_id != 0
     {
         rooms.insert(room_id, parse_room(parser).await?);

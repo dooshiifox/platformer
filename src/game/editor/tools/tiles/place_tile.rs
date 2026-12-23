@@ -1,5 +1,5 @@
 use crate::{
-    game::level::{LevelParent, RoomParent, room::FgTiles},
+    game::level::{RoomParent, room::FgTiles},
     prelude::*,
 };
 
@@ -23,14 +23,12 @@ pub struct PlaceTileMessage {
 impl PlaceTileMessage {
     pub fn process(
         mut messages: MessageReader<PlaceTileMessage>,
-        mut levels: ResMut<Assets<Level>>,
-        level: Single<&LevelParent>,
+        mut level: LevelResMut,
         rooms: Query<(Entity, &RoomParent)>,
         mut collision_tiles: Query<(&mut Collider, &ChildOf, &mut Tilemap), With<FgTiles>>,
     ) {
         // my ide cant infer this type for some reason
-        let Some(mut level): Option<bevy::asset::AssetMut<'_, Level>> = levels.get_mut(&level.0)
-        else {
+        let Some(mut level) = level.get_mut() else {
             return;
         };
 

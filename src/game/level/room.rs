@@ -10,6 +10,8 @@ pub struct RoomEntity {
     pub attrs: IdMap,
 }
 
+pub type RoomId = u32;
+
 #[derive(Debug, Reflect, Clone, PartialEq, InspectorOptions)]
 #[reflect(ReflectInspectorOptions)]
 pub struct Room {
@@ -118,7 +120,7 @@ impl Room {
             .flat_map(|y| (self.left()..=self.right()).map(move |x| TileCoords(ivec2(x, y))))
     }
 
-    pub fn spawn(&self, id: u32, level_parent: Entity, world: &mut World) {
+    pub fn spawn(&self, id: RoomId, level_parent: Entity, world: &mut World) {
         let room_parent = world
             .spawn((
                 Name::new(self.name.to_string()),
