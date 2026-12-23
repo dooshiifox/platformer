@@ -33,8 +33,7 @@ impl PlaceTileMessage {
         };
 
         for place_block in messages.read() {
-            let Some((room_id, room)) = level.room_at_mut(place_block.pos.to_pixel_position())
-            else {
+            let Some((room_id, room)) = level.room_at_mut(place_block.pos.center_position()) else {
                 continue;
             };
             let Some(desired_tile_index) = room.get_or_insert_tile(place_block.tile.clone()) else {

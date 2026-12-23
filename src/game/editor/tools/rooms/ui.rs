@@ -50,9 +50,21 @@ impl RoomsUi {
         ev: On<bevy::ui_widgets::ValueChange<Entity>>,
         buttons: Query<(Entity, &RoomsButton)>,
         mut state: ResMut<super::SelectedRoom>,
+        level: LevelRes,
+        mut camera: Single<&mut Transform, With<Camera>>,
+        // mut zoom: ResMut<crate::ui::Zoom>,
     ) {
         let selected = buttons.get(ev.value).unwrap().1;
+        let Some(room) = level.get().and_then(|l| l.rooms.get(&selected.0)) else {
+            return;
+        };
         state.0 = Some(selected.0);
+
+        let room_rect = room.rect();
+        let cam_center = room_rect.center().to_pixel();
+        camera.translation.x = cam_center.x;
+        camera.translation.y = cam_center.y;
+        // todo: update the zoom
     }
 
     pub(super) fn despawn(mut commands: Commands, ui: Query<Entity, With<RoomsUi>>) {

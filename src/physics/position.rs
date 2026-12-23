@@ -36,14 +36,21 @@ pub trait Pos: Sized {
         self.to_pixel().as_ivec2()
     }
 
-    fn to_tile_aligned(self) -> IVec2 {
-        self.to_tile_coords().0 * TILE_SIZE_I
-    }
     fn tile_aligned(self) -> Self {
         Self::new((self.as_raw() / TILE_SIZE_F).round() * TILE_SIZE_F)
     }
-    fn from_tile_coords(tile: TileCoords) -> Self {
+    fn from_tile_center(tile: TileCoords) -> Self {
         Self::new((tile.0 * TILE_SIZE_I).as_vec2())
+    }
+    fn from_tile_bottom_left(tile: TileCoords) -> Self {
+        let pos = Self::from_tile_center(tile).as_raw();
+        let offset = Vec2::splat(TILE_SIZE_F / 2.);
+        Self::new(pos - offset)
+    }
+    fn from_tile_top_right(tile: TileCoords) -> Self {
+        let pos = Self::from_tile_center(tile).as_raw();
+        let offset = Vec2::splat(TILE_SIZE_F / 2. - 1.);
+        Self::new(pos + offset)
     }
     fn to_tile_coords(self) -> TileCoords {
         TileCoords((self.as_raw() / TILE_SIZE_F).round().as_ivec2())
@@ -153,8 +160,16 @@ pub struct Position(Vec2);
 #[derive(Default, PartialEq, Eq, Clone, Copy, Reflect, Debug, Hash, Deref, DerefMut)]
 pub struct TileCoords(pub IVec2);
 impl TileCoords {
-    pub fn to_pixel_position(self) -> Position {
-        Position::from_tile_coords(self)
+    pub fn center_position(self) -> Position {
+        Position::from_tile_center(self)
+    }
+
+    pub fn bottom_left_position(self) -> Position {
+        Position::from_tile_bottom_left(self)
+    }
+
+    pub fn top_right_position(self) -> Position {
+        Position::from_tile_top_right(self)
     }
 }
 impl Sub for TileCoords {
@@ -168,7 +183,7 @@ impl Add<TileCoords> for Position {
     type Output = Position;
 
     fn add(self, rhs: TileCoords) -> Self::Output {
-        self + rhs.to_pixel_position()
+        self + rhs.center_position()
     }
 }
 

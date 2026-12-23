@@ -34,7 +34,7 @@ pub fn spawn_material(
 ) {
     let size = TileCoords(ivec2(1, 1));
     let mesh = meshes.add(bevy::shape::Rectangle::from_size(
-        size.to_pixel_position().as_raw(),
+        size.center_position().as_raw(),
     ));
 
     let Some(level) = level.get() else {

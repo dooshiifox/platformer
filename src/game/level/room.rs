@@ -107,12 +107,20 @@ impl Room {
     pub fn right(&self) -> i32 {
         self.bottom_left.x + self.size.x - 1
     }
+    pub fn bottom_left(&self) -> TileCoords {
+        self.bottom_left
+    }
+    pub fn top_right(&self) -> TileCoords {
+        TileCoords(ivec2(self.top(), self.right()))
+    }
+    pub fn rect(&self) -> Rectangle {
+        Rectangle::from_corners(
+            Position::from_tile_bottom_left(self.bottom_left()),
+            Position::from_tile_top_right(self.top_right()),
+        )
+    }
     pub fn contains_position(&self, pos: Position) -> bool {
-        let tile = pos.to_tile_coords();
-        tile.x >= self.left()
-            && tile.y >= self.bottom()
-            && tile.x <= self.right()
-            && tile.y <= self.top()
+        self.rect().intersects_point(pos.as_raw())
     }
 
     pub fn iter(&self) -> impl Iterator<Item = TileCoords> {
@@ -126,7 +134,7 @@ impl Room {
                 Name::new(self.name.to_string()),
                 super::RoomParent(id),
                 ChildOf(level_parent),
-                Position::from_tile_coords(self.bottom_left),
+                Position::from_tile_bottom_left(self.bottom_left()),
             ))
             .id();
 
@@ -153,7 +161,7 @@ impl Room {
                 Position::default(),
                 // center it relative to the parent (so the tiles mesh is also centered).
                 // for weird reasons we need to move it over half a tile
-                SpriteOffset(self.size.to_pixel_position() / 2. - vec2(4., 4.)),
+                SpriteOffset(self.size.center_position() / 2. - Vec2::splat(TILE_SIZE_F / 2.)),
                 SolidCollision,
                 Depth::FgTile,
             ))
