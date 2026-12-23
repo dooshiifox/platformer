@@ -2,7 +2,7 @@ pub mod grapple;
 
 use bevy::input::common_conditions::input_just_pressed;
 
-use crate::prelude::*;
+use crate::{game::player::grapple::Grappling, prelude::*};
 
 pub struct PlayerPlugin;
 impl Plugin for PlayerPlugin {
@@ -56,6 +56,7 @@ const ACCELERATION: f32 = 1000.;
 const MAX_SPEED: f32 = 90.;
 const DECELERATION: f32 = 400.;
 const AIR_ACCELERATION_FACTOR: f32 = 0.65;
+const AIR_ACCELERATION_FACTOR_FAST: f32 = 0.3;
 const JUMP_VELOCITY: f32 = 105.;
 const JUMP_HEIGHT_DURATION: Duration = Duration::from_millis(200);
 const JUMP_HEIGHT_CEILING_PUNISHMENT: Duration = Duration::from_millis(60);
@@ -95,15 +96,15 @@ impl RespawnTimer {
 #[derive(Component, Reflect, Clone)]
 pub struct PlayerInput {
     /// If not finished, a jump is ready to be consumed.
-    buffered_jump_timer: Timer,
+    pub buffered_jump_timer: Timer,
     /// How long after leaving a platform the player is allowed to jump for.
-    coyote_timer: Timer,
+    pub coyote_timer: Timer,
     /// How long the player has a constant jump velocity for. The moment
     /// they release the jump button, this gets reset and they no longer
     /// keep moving up at a fixed speed
-    jump_height_timer: Timer,
+    pub jump_height_timer: Timer,
     /// From -1.0 (left) to 1.0 (right)
-    horizontal_direction: f32,
+    pub horizontal_direction: f32,
 }
 impl Default for PlayerInput {
     fn default() -> Self {
@@ -228,13 +229,11 @@ impl Player {
     pub fn move_player(
         time: Res<Time<Fixed>>,
         mut players: Query<
-            (&mut LinearVelocity, &mut PlayerInput, Option<&Grounded>),
-            With<Player>,
+            (&mut LinearVelocity, &mut PlayerInput, Has<Grounded>),
+            (With<Player>, Without<Grappling>),
         >,
     ) {
-        for (mut velocity, mut input, grounded) in &mut players {
-            let is_grounded = grounded.is_some();
-
+        for (mut velocity, mut input, is_grounded) in &mut players {
             let acceleration = if input.horizontal_direction == 0. {
                 DECELERATION
             } else {
@@ -242,6 +241,9 @@ impl Player {
             };
             let acceleration = if is_grounded {
                 acceleration
+            } else if velocity.x > MAX_SPEED {
+                // dont slow them down if theyre going fast
+                acceleration * AIR_ACCELERATION_FACTOR_FAST
             } else {
                 acceleration * AIR_ACCELERATION_FACTOR
             };
@@ -266,7 +268,7 @@ impl Player {
 
     pub fn apply_gravity(
         time: Res<Time<Fixed>>,
-        mut players: Query<&mut LinearVelocity, With<Player>>,
+        mut players: Query<&mut LinearVelocity, (With<Player>, Without<Grappling>)>,
         keyboard: Res<ButtonInput<KeyCode>>,
     ) {
         let delta_secs = time.delta_secs();
