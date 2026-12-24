@@ -10,9 +10,12 @@ use crate::{
 
 const MIN_GRAPPLE_DISTANCE: f32 = 2. * TILE_SIZE_F;
 const MAX_GRAPPLE_DISTANCE: f32 = 10. * TILE_SIZE_F;
+const MIN_GRAPPLE_HOLD_DISTANCE: f32 = 1. * TILE_SIZE_F;
+const MAX_GRAPPLE_HOLD_DISTANCE: f32 = 14. * TILE_SIZE_F;
 /// If the player is this much below the grapple spot (or higher), it will
 /// deny the spot.
 const MAX_Y_DIFFERENCE: f32 = TILE_SIZE_F / 2.;
+const MAX_Y_HOLD_DIFFERENCE: f32 = 0.;
 /// The speed multiplier applied when the user starts swinging
 /// and also when they stops swinging
 const SPEED_MULT: f32 = 1.2;
@@ -63,7 +66,7 @@ impl Grappling {
             .filter_map(|(e, grapple_pos)| {
                 let distance_sq = player_pos.as_raw().distance_squared(grapple_pos.as_raw());
 
-                if Self::is_valid_distance(player_pos, grapple_pos) {
+                if Self::is_valid_distance(player_pos, grapple_pos, false) {
                     Some((e, grapple_pos, distance_sq))
                 } else {
                     None
@@ -84,18 +87,38 @@ impl Grappling {
         grapple_pos: GlobalPosition,
         grapple_collider: &Collider,
         collisions: impl Iterator<Item = (&GlobalPosition, &Collider)>,
+        holding: bool,
     ) -> bool {
         let grapple_pos = Self::grapple_center(grapple_pos, grapple_collider);
-        Self::is_valid_distance(player_pos, grapple_pos)
+        Self::is_valid_distance(player_pos, grapple_pos, holding)
             && Self::has_los(player_pos, grapple_pos, collisions)
     }
 
-    pub fn is_valid_distance(player_pos: GlobalPosition, grapple_pos: GlobalPosition) -> bool {
+    pub fn is_valid_distance(
+        player_pos: GlobalPosition,
+        grapple_pos: GlobalPosition,
+        holding: bool,
+    ) -> bool {
         let distance = player_pos.as_raw().distance_squared(grapple_pos.as_raw());
+        let min = if holding {
+            MIN_GRAPPLE_HOLD_DISTANCE
+        } else {
+            MIN_GRAPPLE_DISTANCE
+        };
+        let max = if holding {
+            MAX_GRAPPLE_HOLD_DISTANCE
+        } else {
+            MAX_GRAPPLE_DISTANCE
+        };
+        let y_diff = if holding {
+            MAX_Y_HOLD_DIFFERENCE
+        } else {
+            MAX_Y_DIFFERENCE
+        };
 
-        distance >= MIN_GRAPPLE_DISTANCE.squared()
-            && distance <= MAX_GRAPPLE_DISTANCE.squared()
-            && (grapple_pos - player_pos).as_raw().y >= MAX_Y_DIFFERENCE
+        distance >= min.squared()
+            && distance <= max.squared()
+            && (grapple_pos - player_pos).as_raw().y >= y_diff
     }
 
     pub fn has_los(
@@ -187,6 +210,7 @@ impl Grappling {
                     *grapple_spot.1,
                     grapple_spot.2,
                     collisions.iter(),
+                    true,
                 ) {
                     cancel_grapple = true;
                 }
