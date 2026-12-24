@@ -153,8 +153,6 @@ pub fn spawn_level(world: &mut World, system_state: &mut bevy::ecs::system::Syst
         return;
     };
 
-    drop(level_res);
-
     let level_parent = world
         .spawn((
             Name::new(level.metadata.id.to_string()),

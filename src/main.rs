@@ -55,6 +55,7 @@ fn main() {
                     ),
                     ..default()
                 }),
+            audio::AudioPlugin,
             bevy::settings::SettingsPlugin::new("dev.dooshii.platformer"),
             game::GamePlugin,
             ui::UiPlugin,

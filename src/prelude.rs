@@ -1,5 +1,5 @@
 pub use crate::{
-    audio::AudioFolder,
+    audio::{AudioList, AudioRes},
     component,
     game::{
         editor::picking::PickableRegion,

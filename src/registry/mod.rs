@@ -1,7 +1,4 @@
-use std::{
-    marker::PhantomData,
-    path::{Path, PathBuf},
-};
+use std::{marker::PhantomData, path::PathBuf};
 
 use bevy::{
     asset::AssetPath,
@@ -45,7 +42,7 @@ pub trait RegistryMeta: Sized + PartialEq + Send + Sync + 'static {
     fn get_id(&self) -> Identifier;
 }
 
-#[derive(Resource)]
+#[derive(Resource, Debug)]
 pub struct Registry<T: RegistryItem> {
     asset_loaded_sender: crossbeam::channel::Sender<LocalMetaMessage<T::Meta>>,
     asset_loaded_receiver: crossbeam::channel::Receiver<LocalMetaMessage<T::Meta>>,
@@ -65,17 +62,26 @@ impl<T: RegistryItem> Registry<T> {
     }
 
     pub fn load_all(&mut self) {
-        for file in Path::new("assets").read_dir().expect("no assets folder") {
-            let Ok(file) = file else {
-                continue;
-            };
+        let mut dirs_to_read = vec![PathBuf::from("assets")];
+        while let Some(dir_to_read) = dirs_to_read.pop() {
+            for file in dir_to_read.read_dir().expect("could not read folder") {
+                let Ok(file) = file else {
+                    continue;
+                };
 
-            if T::is_path_type(file.path()) {
-                let path = file.path();
-                // skip the "assets" part
-                let filename = path.iter().skip(1).collect();
-                let asset_path = AssetPath::<'static>::from_path_buf(filename);
-                self.load(asset_path)
+                let Ok(filetype) = file.file_type() else {
+                    continue;
+                };
+                // currently symlinks are ignored.
+                if filetype.is_dir() {
+                    dirs_to_read.push(file.path());
+                } else if T::is_path_type(file.path()) {
+                    let path = file.path();
+                    // skip the "assets" part
+                    let filename = path.iter().skip(1).collect();
+                    let asset_path = AssetPath::<'static>::from_path_buf(filename);
+                    self.load(asset_path)
+                }
             }
         }
     }
@@ -236,6 +242,7 @@ impl<T: RegistryItem> Registry<T> {
     }
 }
 
+#[derive(Debug)]
 pub struct RegistryEntry<T: RegistryItem> {
     path: AssetPath<'static>,
     state: RegistryState<T::Meta>,
@@ -272,6 +279,7 @@ impl<T: RegistryItem> RegistryEntry<T> {
     }
 }
 
+#[derive(Debug)]
 pub enum RegistryState<T: RegistryMeta> {
     Loading {
         task: Task<()>,

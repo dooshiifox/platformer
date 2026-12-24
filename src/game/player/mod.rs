@@ -1,8 +1,12 @@
+pub mod event;
 pub mod grapple;
 
 use bevy::input::common_conditions::input_just_pressed;
 
-use crate::{game::player::grapple::Grappling, prelude::*};
+use crate::{
+    game::player::{event::JumpEvent, grapple::Grappling},
+    prelude::*,
+};
 
 pub struct PlayerPlugin;
 impl Plugin for PlayerPlugin {
@@ -71,10 +75,11 @@ component!(
     #[require(PlayerInput, Collider::rectangle(TILE_SIZE_F, TILE_SIZE_F * 1.5), LinearVelocity, Position::new(vec2(0., -22.)), Depth::Player)]
     pub struct Player;
 );
-component!(
-    /// Present if the player is grounded
-    pub struct Grounded;
-);
+/// Present if the player is grounded
+#[derive(Component, Reflect, Debug)]
+pub struct Grounded {
+    material: Identifier,
+}
 
 resource!(
     /// How long until the player respawns
@@ -195,6 +200,8 @@ impl Player {
             Mesh2d({ meshes.add(bevy::prelude::Rectangle::new(TILE_SIZE_F, TILE_SIZE_F * 1.5)) })
             MeshMaterial2d::<ColorMaterial>({ materials.add(Color::srgb(0., 1., 0.)) })
             on(Self::respawn_player)
+            on(Self::jump_sound)
+            on(Self::land_sound)
         };
         commands.spawn_scene(scene);
     }
@@ -211,15 +218,37 @@ impl Player {
     /// Updates the [`Grounded`] status
     fn update_grounded(
         mut commands: Commands,
-        query: Query<(Entity, &GlobalPosition, &Collider), With<Player>>,
+        level: LevelRes,
+        query: Query<(Entity, &GlobalPosition, &Collider, Has<Grounded>), With<Player>>,
         collide_checker: WillCollide<(Without<Player>, With<SolidCollision>)>,
     ) {
-        for (entity, pos, collider) in query {
+        let Some(level) = level.get() else {
+            return;
+        };
+
+        for (entity, pos, collider, already_grounded) in query {
             let is_grounded = collide_checker.will_collide(vec2(0., -1.), *pos, collider);
 
             // Update grounded state
             if is_grounded {
-                commands.entity(entity).insert(Grounded);
+                let half_collider_height = collider.aabb().size.y / 2.;
+                let check_pos =
+                    pos.into_position() + Position::new(vec2(0., -1. - half_collider_height));
+                let Some((_, room)) = level.room_at(check_pos) else {
+                    continue;
+                };
+                let material_index = room.get(check_pos.to_tile_coords());
+                let Some(material) = room.get_tile_id(material_index).cloned() else {
+                    continue;
+                };
+                if !already_grounded {
+                    commands.trigger(event::LandEvent {
+                        player: entity,
+                        material: material.clone(),
+                        position: *pos,
+                    });
+                }
+                commands.entity(entity).insert(Grounded { material });
             } else {
                 commands.entity(entity).remove::<Grounded>();
             }
@@ -227,19 +256,26 @@ impl Player {
     }
 
     pub fn move_player(
+        mut commands: Commands,
         time: Res<Time<Fixed>>,
         mut players: Query<
-            (&mut LinearVelocity, &mut PlayerInput, Has<Grounded>),
+            (
+                Entity,
+                &GlobalPosition,
+                &mut LinearVelocity,
+                &mut PlayerInput,
+                Option<&Grounded>,
+            ),
             (With<Player>, Without<Grappling>),
         >,
     ) {
-        for (mut velocity, mut input, is_grounded) in &mut players {
+        for (entity, position, mut velocity, mut input, grounded) in &mut players {
             let acceleration = if input.horizontal_direction == 0. {
                 DECELERATION
             } else {
                 ACCELERATION
             };
-            let acceleration = if is_grounded {
+            let acceleration = if grounded.is_some() {
                 acceleration
             } else if velocity.x > MAX_SPEED {
                 // dont slow them down if theyre going fast
@@ -262,6 +298,11 @@ impl Player {
                 input.buffered_jump_timer.finish();
                 input.coyote_timer.finish();
                 input.jump_height_timer.reset();
+                commands.trigger(JumpEvent {
+                    player: entity,
+                    material: grounded.map(|x| x.material.clone()),
+                    position: *position,
+                });
             }
         }
     }
@@ -350,6 +391,43 @@ impl Player {
             commands.run_system_cached(Self::spawn);
             set_level_state.set(LevelState::Playing);
         }
+    }
+
+    fn jump_sound(
+        event: On<JumpEvent>,
+        asset_server: Res<AssetServer>,
+        tiles_registry: Res<Registry<Tileset>>,
+        tiles: Res<Assets<Tileset>>,
+        mut audio: AudioRes,
+    ) {
+        let Some(material) = &event.material else {
+            return;
+        };
+        let Some(tile_handle) = tiles_registry.handle(material, &asset_server) else {
+            return;
+        };
+        let Some(tile) = tiles.get(&tile_handle) else {
+            return;
+        };
+
+        audio.play_sfx_at(&tile.sfx_jump, event.position);
+    }
+
+    fn land_sound(
+        event: On<event::LandEvent>,
+        asset_server: Res<AssetServer>,
+        tiles_registry: Res<Registry<Tileset>>,
+        tiles: Res<Assets<Tileset>>,
+        mut audio: AudioRes,
+    ) {
+        let Some(tile_handle) = tiles_registry.handle(&event.material, &asset_server) else {
+            return;
+        };
+        let Some(tile) = tiles.get(&tile_handle) else {
+            return;
+        };
+
+        audio.play_sfx_at(&tile.sfx_land, event.position);
     }
 }
 

@@ -32,7 +32,7 @@ impl<'a> Debug for ParserReader<'a> {
 
 #[derive(Debug)]
 pub struct Parser<'a> {
-    pub(super) index: usize,
+    pub index: usize,
     pub(super) reader: ParserReader<'a>,
 }
 impl<'a> Parser<'a> {
@@ -222,6 +222,28 @@ impl<'a> Parser<'a> {
     pub async fn read_line<T: FromStr>(&mut self) -> Result<T, ParseFromStringError<T>> {
         self.parse_until_from_string(|c| c == b'\n').await
     }
+
+    pub async fn read_empty_line(&mut self) -> Result<(), ParseEmptyLineError> {
+        let start = self.index;
+        match self.read_line::<String>().await {
+            Ok(line) => line.is_empty().ok_or(ParseEmptyLineError::NotEmpty {
+                start,
+                end: start + line.len(),
+                bytes: bytes_to_string(line.as_bytes()),
+            }),
+            Err(ParseFromStringError::Utf8Error {
+                start,
+                end,
+                error,
+                bytes,
+            }) => Err(ParseEmptyLineError::Utf8Error {
+                start,
+                end,
+                error,
+                bytes,
+            }),
+        }
+    }
 }
 
 #[derive(thiserror::Error, PartialEq, Debug, Clone)]
@@ -284,6 +306,28 @@ pub enum ParseFromStringError<T: FromStr> {
         start: usize,
         end: usize,
         error: T::Err,
+        bytes: String,
+    },
+}
+
+#[derive(thiserror::Error, PartialEq, Debug, Clone)]
+pub enum ParseEmptyLineError {
+    #[error(
+        "Couldn't parse into a string between bytes {start}..={end}: {error}\nBytes: `{bytes}`"
+    )]
+    Utf8Error {
+        start: usize,
+        end: usize,
+        error: std::str::Utf8Error,
+        bytes: String,
+    },
+
+    #[error(
+        "Line between bytes {start}..={end} was not empty when it should be.\nBytes: `{bytes}`"
+    )]
+    NotEmpty {
+        start: usize,
+        end: usize,
         bytes: String,
     },
 }

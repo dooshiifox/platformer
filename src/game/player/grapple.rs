@@ -145,8 +145,8 @@ impl Grappling {
         >,
         grapple_spots: Query<(Entity, &GlobalPosition, &Collider, &GrappleSpot)>,
         collisions: Query<(&GlobalPosition, &Collider), With<SolidCollision>>,
+        mut audio: AudioRes,
         mut gizmos: Gizmos,
-        mut audio_folder: AudioFolder,
     ) {
         for (entity, player_pos, mut input, mut velocity, is_grounded) in players {
             if is_grounded || !input.coyote_timer.is_finished() {
@@ -177,7 +177,10 @@ impl Grappling {
                 commands.entity(entity).insert(Grappling {
                     entity: grapple_spot_entity,
                 });
-                audio_folder.play_sfx(&grapple_info.sounds, grapple_spot_entity, 0.3);
+                grapple_info
+                    .sounds
+                    .as_ref()
+                    .map(|sounds| audio.play_sfx_on(sounds, grapple_spot_entity));
                 input.buffered_jump_timer.finish();
                 **velocity *= SPEED_MULT;
             }

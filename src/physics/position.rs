@@ -154,6 +154,11 @@ resource!(
 #[derive(Default, PartialEq, Clone, Copy, Component, Reflect, Debug)]
 #[require(GlobalPosition)]
 pub struct Position(Vec2);
+impl Position {
+    pub fn as_global_position(self) -> GlobalPosition {
+        GlobalPosition(self.0)
+    }
+}
 
 /// A position or size of something in tiles. Tiles are 8 times larger than
 /// a pixel, thus this should be scaled by 8 to get a [`Position`].

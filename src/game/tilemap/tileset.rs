@@ -1,12 +1,14 @@
 use bevy::{asset::AssetLoader, math::U8Vec2};
 
 use super::surroundings::*;
-use crate::prelude::*;
+use crate::{audio::AudioList, prelude::*};
 
 #[derive(Asset, Clone, Debug, PartialEq, Reflect)]
 pub struct Tileset {
     pub meta: TilesetMeta,
     pub sprite: Handle<Image>,
+    pub sfx_jump: Handle<AudioList>,
+    pub sfx_land: Handle<AudioList>,
     pub set: TilesetTileData,
 }
 impl Tileset {
@@ -45,9 +47,15 @@ impl AssetLoader for TilesetLoader {
             let meta = TilesetMeta::from_parser(&mut parser).await?;
             let str = str::from_utf8(parser.remaining_bytes().await)
                 .map_err(ParseTilesetError::InvalidContents)?;
+
             Ok(Tileset {
                 set: TilesetTileData::from_str(str)?,
                 sprite: load_context.load_builder().load(meta.image.to_string()),
+                // TODO: fix this so its not hardcoded. probably means making registries global
+                sfx_jump: load_context
+                    .load(format!("audio/material/{}/jump.audiolist", meta.material)),
+                sfx_land: load_context
+                    .load(format!("audio/material/{}/land.audiolist", meta.material)),
                 meta,
             })
         })
@@ -64,6 +72,7 @@ pub struct TilesetMeta {
     pub name: Arc<str>,
     pub author: Arc<str>,
     pub image: Arc<str>,
+    pub material: Arc<str>,
     pub map: IdMap,
 }
 impl TilesetMeta {
@@ -72,6 +81,7 @@ impl TilesetMeta {
     const NAME_ID: Identifier = Identifier::const_vanilla("name");
     const AUTHOR_ID: Identifier = Identifier::const_vanilla("author");
     const IMAGE_ID: Identifier = Identifier::const_vanilla("image");
+    const MATERIAL_ID: Identifier = Identifier::const_vanilla("material");
 
     pub async fn parse_header(parser: &mut Parser<'_>) -> Result<u32, ParseTilesetError> {
         parser
@@ -129,12 +139,17 @@ impl TilesetMeta {
             .read_line()
             .await
             .map_err(ParseTilesetError::Image1)?;
+        let material = parser
+            .read_line()
+            .await
+            .map_err(ParseTilesetError::Material1)?;
 
         Ok(Self {
             id,
             name: name.into(),
             author: author.into(),
             image: image.into(),
+            material: material.into(),
             format,
             map: default(),
         })
@@ -160,11 +175,15 @@ impl TilesetMeta {
         let image = map
             .take_str(&Self::IMAGE_ID)
             .map_err(ParseTilesetError::Image2)?;
+        let material = map
+            .take_str(&Self::MATERIAL_ID)
+            .map_err(ParseTilesetError::Material2)?;
         Ok(Self {
             id,
             name,
             author,
             image,
+            material,
             format,
             map,
         })
@@ -229,6 +248,10 @@ pub enum ParseTilesetError {
         "Couldn't parse the image path of the tileset (this is expected to be on the fifth line): {0}"
     )]
     Image1(ParseFromStringError<String>),
+    #[error(
+        "Couldn't parse the material path of the tileset (this is expected to be on the sixth line): {0}"
+    )]
+    Material1(ParseFromStringError<String>),
 
     #[error("Couldn't parse tileset metadata map: {0}")]
     MetadataMap2(ReadValueError),
@@ -240,6 +263,8 @@ pub enum ParseTilesetError {
     Author2(GetError),
     #[error(transparent)]
     Image2(GetError),
+    #[error(transparent)]
+    Material2(GetError),
 
     ///
     /// CONTENTS
