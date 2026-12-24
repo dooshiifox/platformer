@@ -111,7 +111,7 @@ impl Room {
         self.bottom_left
     }
     pub fn top_right(&self) -> TileCoords {
-        TileCoords(ivec2(self.top(), self.right()))
+        TileCoords(ivec2(self.right(), self.top()))
     }
     pub fn rect(&self) -> Rectangle {
         Rectangle::from_corners(
@@ -176,10 +176,9 @@ impl Room {
             }
         }
 
-        world.entity_mut(fg_tiles).insert(Collider::grid(
-            Position::new(Vec2::splat(TILE_SIZE_F / 2.)),
-            tiles,
-        ));
+        world
+            .entity_mut(fg_tiles)
+            .insert(Collider::grid(Position::default(), tiles));
         crate::game::entity::spawn_entities(world, room_parent, self.entities.clone());
     }
 }

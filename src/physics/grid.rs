@@ -82,7 +82,12 @@ impl Grid {
 
     /// Allows for out-of-bounds positions
     pub fn pos_to_tile_pos_oob(&self, position: Position) -> TileCoords {
-        (position - self.bottom_left).to_tile_coords()
+        let relative_to_bottom_left = position - self.bottom_left;
+        TileCoords(
+            (relative_to_bottom_left.as_raw() / TILE_SIZE_F)
+                .floor()
+                .as_ivec2(),
+        )
     }
 
     /// Checks the tile at `tile_pos`. `(0, 0)` is the bottom-left.
@@ -118,7 +123,11 @@ impl AnyCollider for Grid {
                 let coords = TileCoords(ivec2(x, y));
                 if self.tiles.check(coords) {
                     gizmos.rect_2d(
-                        (self.bottom_left + coords.as_pixels().as_vec2()).as_raw(),
+                        (self.bottom_left
+                            + coords.as_pixels().as_vec2()
+                            // above would be the bottom left but we need to specify the center
+                            + Vec2::splat(TILE_SIZE_F / 2.))
+                        .as_raw(),
                         vec2(7.75, 7.75),
                         color,
                     );

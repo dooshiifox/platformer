@@ -49,7 +49,7 @@ pub trait Pos: Sized {
     }
     fn from_tile_top_right(tile: TileCoords) -> Self {
         let pos = Self::from_tile_center(tile).as_raw();
-        let offset = Vec2::splat(TILE_SIZE_F / 2. - 1.);
+        let offset = Vec2::splat(TILE_SIZE_F / 2.);
         Self::new(pos + offset)
     }
     fn to_tile_coords(self) -> TileCoords {
