@@ -10,6 +10,7 @@ use bevy::utils::TypeIdHashMap;
 
 use crate::{game::level::room::RoomEntity, prelude::*};
 
+pub mod debug_sound_emitter;
 pub mod grapple_spot;
 pub mod spikes;
 
@@ -125,6 +126,7 @@ impl GameEntityRegistry {
     pub fn register_all() {
         Self::register::<spikes::Spikes>();
         Self::register::<grapple_spot::GrappleSpot>();
+        Self::register::<debug_sound_emitter::DebugSoundEmitter>();
     }
 
     pub fn register<T: GameEntity>() {

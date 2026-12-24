@@ -1,4 +1,5 @@
 pub use crate::{
+    audio::AudioFolder,
     component,
     game::{
         editor::picking::PickableRegion,
@@ -35,6 +36,7 @@ pub use bevy::{
 pub use bevy_inspector_egui::{InspectorOptions, inspector_options::ReflectInspectorOptions};
 pub use bitflags::bitflags;
 pub use itertools::Itertools;
+pub use rand::seq::IndexedRandom;
 pub use smallvec::{SmallVec, smallvec};
 pub use std::{fmt::Display, str::FromStr, sync::Arc, time::Duration};
 

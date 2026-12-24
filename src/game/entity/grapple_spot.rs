@@ -1,10 +1,13 @@
+use bevy::asset::LoadedFolder;
+
 use crate::prelude::*;
 
-component!(
-    /// A spot that the player can grapple onto
-    #[require(Name::new("Grapple Spot"))]
-    pub struct GrappleSpot;
-);
+/// A spot that the player can grapple onto
+#[derive(Component, Reflect, Debug)]
+#[require(Name::new("Grapple Spot"))]
+pub struct GrappleSpot {
+    pub sounds: Handle<LoadedFolder>,
+}
 
 game_entity!(
     GrappleSpot as "grapple_spot",
@@ -16,7 +19,9 @@ game_entity!(
     },
     bundle: |In(args): In<SpawnArgs>, asset_server: Res<AssetServer>| {
         (
-            GrappleSpot,
+            GrappleSpot {
+                sounds: asset_server.load_folder("audio/grapple/spot")
+            },
             Sprite {
                 image: asset_server.load("grapple_spot.png"),
                 color: args.tint(),

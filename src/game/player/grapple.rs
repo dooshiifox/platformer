@@ -143,21 +143,27 @@ impl Grappling {
             ),
             (With<Player>, Without<Grappling>),
         >,
-        grapple_spots: Query<(Entity, &GlobalPosition, &Collider), With<GrappleSpot>>,
+        grapple_spots: Query<(Entity, &GlobalPosition, &Collider, &GrappleSpot)>,
         collisions: Query<(&GlobalPosition, &Collider), With<SolidCollision>>,
         mut gizmos: Gizmos,
+        mut audio_folder: AudioFolder,
     ) {
         for (entity, player_pos, mut input, mut velocity, is_grounded) in players {
             if is_grounded || !input.coyote_timer.is_finished() {
                 continue;
             }
 
-            let Some(grapple_spot) =
-                Self::get_grapple_spot(*player_pos, grapple_spots.iter(), || collisions.iter())
-            else {
+            let Some(grapple_spot_entity) = Self::get_grapple_spot(
+                *player_pos,
+                grapple_spots
+                    .iter()
+                    .map(|(entity, pos, collider, _)| (entity, pos, collider)),
+                || collisions.iter(),
+            ) else {
                 continue;
             };
-            let (_, grapple_pos, grapple_collider) = grapple_spots.get(grapple_spot).unwrap();
+            let (_, grapple_pos, grapple_collider, grapple_info) =
+                grapple_spots.get(grapple_spot_entity).unwrap();
             let center = Self::grapple_center(*grapple_pos, grapple_collider);
 
             gizmos.line_2d(
@@ -169,8 +175,9 @@ impl Grappling {
             // theres a jump to be consumed, use it on the grapple
             if !input.buffered_jump_timer.is_finished() {
                 commands.entity(entity).insert(Grappling {
-                    entity: grapple_spot,
+                    entity: grapple_spot_entity,
                 });
+                audio_folder.play_sfx(&grapple_info.sounds, grapple_spot_entity, 0.3);
                 input.buffered_jump_timer.finish();
                 **velocity *= SPEED_MULT;
             }

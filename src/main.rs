@@ -13,6 +13,7 @@
 #![feature(integer_widen_truncate)]
 #![feature(anonymous_lifetime_in_impl_trait)]
 
+pub mod audio;
 pub mod debug;
 pub mod game;
 pub mod macros;
@@ -47,7 +48,13 @@ fn main() {
                     }),
                     ..default()
                 })
-                .set(ImagePlugin::default_nearest()),
+                .set(ImagePlugin::default_nearest())
+                .set(bevy::audio::AudioPlugin {
+                    default_spatial_scale: bevy::audio::SpatialScale::new_2d(
+                        1. / (TILE_SIZE_F * 15.),
+                    ),
+                    ..default()
+                }),
             bevy::settings::SettingsPlugin::new("dev.dooshii.platformer"),
             game::GamePlugin,
             ui::UiPlugin,

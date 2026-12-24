@@ -55,7 +55,13 @@ pub fn setup_camera(
         Transform::default(),
         Visibility::default(),
         children![
-            (Camera2d, UiPickingCamera),
+            (
+                Camera2d,
+                UiPickingCamera,
+                // not sure why it needs to be negative but this is how im
+                // getting it to play on the correct ear.
+                SpatialListener::new(-TILE_SIZE_F)
+            ),
             // Left border
             (
                 Name::new("left border"),

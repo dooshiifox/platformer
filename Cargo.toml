@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-bevy = { version = "0.20.1", features = ["bevy_settings", "dev"] }
+bevy = { version = "0.20.1", features = ["bevy_settings", "dev", "mp3", "wav"] }
 # https://bevy.org/learn/quick-start/getting-started/setup/#improve-runtime-performance-optional
 log = { version = "*", features = [
 	"max_level_debug",
@@ -27,6 +27,7 @@ semver = "1.0.28"
 radsort = "0.1.1"
 wgpu = "30.0.2"
 crossbeam = "0.8.5"
+rand = "0.10.5"
 
 # Enable a small amount of optimization in the dev profile.
 [profile.dev]
