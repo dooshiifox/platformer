@@ -76,7 +76,7 @@ pub fn write_metadata(metadata: &LevelMetadata, writer: &mut Vec<u8>) {
     data.insert(META_AUTHOR_ID, Value::String(metadata.author.clone()));
     data.insert(META_NAME_ID, Value::String(metadata.name.clone()));
 
-    data.write(writer);
+    data.write_bytes(writer);
 }
 
 pub async fn parse_level<'a>(
@@ -86,7 +86,7 @@ pub async fn parse_level<'a>(
     // read all the rooms
     let mut rooms: HashMap<RoomId, Room> = default();
     // A 0 indicates the end of the room list
-    while let Ok(room_id) = RoomId::read(parser).await
+    while let Ok(room_id) = RoomId::read_bytes(parser).await
         && room_id != 0
     {
         rooms.insert(room_id, parse_room(parser).await?);
@@ -100,7 +100,7 @@ pub async fn parse_level<'a>(
 
 pub fn write_level(level: &Level, writer: &mut Vec<u8>) {
     for (room_id, room) in &level.rooms {
-        room_id.write(writer);
+        room_id.write_bytes(writer);
         write_room(room, writer);
     }
 }
@@ -134,7 +134,7 @@ fn write_room(room: &Room, writer: &mut Vec<u8>) {
         ),
     );
 
-    data.write(writer);
+    data.write_bytes(writer);
 }
 
 pub async fn parse_room<'a>(parser: &mut Parser<'a>) -> Result<Room, ParseLevelError> {

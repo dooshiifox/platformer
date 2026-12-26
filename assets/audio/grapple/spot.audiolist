@@ -1,11 +1,21 @@
 AUDIOLIST 1
-:grapple.spot.attach
+{
+	:id = :grapple.spot.attach;
+}
 
-spot_1.wav
-0.5
+[
+	{
+		:file = "spot_1.wav";
+		:volume = #f32 0.5;
+	};
 
-spot_2.wav
-0.5
+	{
+		:file = "spot_2.wav";
+		:volume = #f32 0.5;
+	};
 
-spot_3.wav
-0.5
+	{
+		:file = "spot_3.wav";
+		:volume = #f32 0.5;
+	};
+]

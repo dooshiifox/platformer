@@ -1,0 +1,11 @@
+AUDIOLIST 1
+{
+	:id = :grapple.spot.throw;
+}
+
+[
+	{
+		:file = "throw_1.wav";
+		:volume = #f32 0.5;
+	};
+]

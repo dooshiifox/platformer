@@ -1,0 +1,12 @@
+AUDIOLIST 1
+{
+	:id = :grapple.spot.swing;
+}
+
+[
+	{
+		:file = "swing_1.wav";
+		:volume = #f32 0.5;
+		:loop = true;
+	};
+]

@@ -1,5 +1,10 @@
 AUDIOLIST 1
-:material.metal.land
+{
+	:id = :material.metal.land;
+}
 
-land_1.wav
-1
+[
+	{
+		:file = "land_1.wav";
+	};
+]

@@ -31,6 +31,7 @@ impl Plugin for GrapplePlugin {
                 Grappling::grapple,
                 Grappling::cancel_grapple,
                 Grappling::grapple_momentum.after(Player::apply_gravity),
+                Grappling::grapple_sound,
             )
                 .chain()
                 .after(Player::update_grounded)
@@ -42,6 +43,7 @@ impl Plugin for GrapplePlugin {
 #[derive(Component, Reflect)]
 pub struct Grappling {
     entity: Entity,
+    sound_entity: Option<Entity>,
 }
 impl Grappling {
     pub fn grapple_center(pos: GlobalPosition, collider: &Collider) -> GlobalPosition {
@@ -174,13 +176,23 @@ impl Grappling {
 
             // theres a jump to be consumed, use it on the grapple
             if !input.buffered_jump_timer.is_finished() {
-                commands.entity(entity).insert(Grappling {
-                    entity: grapple_spot_entity,
-                });
+                let sound_entity = grapple_info
+                    .sfx_swing
+                    .as_ref()
+                    .and_then(|sounds| audio.play_sfx_on(sounds, entity));
                 grapple_info
-                    .sounds
+                    .sfx_hook
                     .as_ref()
                     .map(|sounds| audio.play_sfx_on(sounds, grapple_spot_entity));
+                grapple_info
+                    .sfx_throw
+                    .as_ref()
+                    .map(|sounds| audio.play_sfx_at(sounds, *player_pos));
+
+                commands.entity(entity).insert(Grappling {
+                    entity: grapple_spot_entity,
+                    sound_entity,
+                });
                 input.buffered_jump_timer.finish();
                 **velocity *= SPEED_MULT;
             }
@@ -231,6 +243,9 @@ impl Grappling {
 
             if cancel_grapple {
                 commands.entity(player).remove::<Self>();
+                if let Some(e) = grappling.sound_entity {
+                    commands.entity(e).despawn();
+                }
                 **velocity *= SPEED_MULT;
             }
         }
@@ -273,6 +288,28 @@ impl Grappling {
                 grapple_pos.as_raw(),
                 Color::srgba(1., 1., 1., 1.),
             );
+        }
+    }
+
+    pub fn grapple_sound(
+        players: Query<(&LinearVelocity, &Grappling)>,
+        mut grappling_sounds: Query<(
+            Entity,
+            &mut SpatialAudioSink,
+            &crate::audio::PreferredVolume,
+        )>,
+    ) {
+        for (velocity, grappling) in players {
+            let Some(entity) = grappling.sound_entity else {
+                continue;
+            };
+            let Ok((_, mut settings, preferred_vol)) = grappling_sounds.get_mut(entity) else {
+                continue;
+            };
+
+            let unclamped_volume = velocity.length() / (TILE_SIZE_F * 20.);
+            let target_volume = unclamped_volume.clamp(0., 1.) * (**preferred_vol);
+            settings.set_volume(bevy::audio::Volume::Linear(target_volume));
         }
     }
 }

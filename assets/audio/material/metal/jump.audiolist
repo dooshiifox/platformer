@@ -1,5 +1,10 @@
 AUDIOLIST 1
-:material.metal.jump
+{
+	:id = :material.metal.jump;
+}
 
-jump_1.wav
-1
+[
+	{
+		:file = "jump_1.wav";
+	};
+]

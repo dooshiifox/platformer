@@ -1,8 +1,4 @@
-use std::{
-    num::{NonZero, NonZeroU8},
-    ops::Deref,
-    sync::Arc,
-};
+use std::{num::NonZeroU8, ops::Deref, sync::Arc};
 
 use crate::prelude::*;
 
@@ -51,6 +47,11 @@ impl IdMap {
     }
 
     #[inline]
+    pub fn take_bool(&mut self, id: &Identifier) -> Result<bool, GetError> {
+        get!(take self, id, Value::Bool(b) => b)
+    }
+
+    #[inline]
     pub fn get_u64(&self, id: &Identifier) -> Result<u64, GetError> {
         get!(self, id, Value::U64(id) => *id)
     }
@@ -62,6 +63,11 @@ impl IdMap {
     #[inline]
     pub fn get_uvec2(&self, id: &Identifier) -> Result<UVec2, GetError> {
         get!(self, id, Value::UVec2(id) => *id)
+    }
+
+    #[inline]
+    pub fn take_f32(&mut self, id: &Identifier) -> Result<f32, GetError> {
+        get!(take self, id, Value::F32(v) => v)
     }
 
     #[inline]
@@ -124,6 +130,25 @@ impl IdMap {
             })
     }
 }
+impl byte_read_write::ByteReadWrite for IdMap {
+    async fn read_bytes<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
+        HashMap::read_bytes(parser).await.map(Self)
+    }
+
+    fn write_bytes(&self, writer: &mut Vec<u8>) {
+        self.0.write_bytes(writer);
+    }
+}
+impl str_read_write::StrReadWrite for IdMap {
+    async fn read_str<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
+        HashMap::read_str(parser).await.map(Self)
+    }
+
+    fn write_str(&self, writer: &mut str_read_write::IndentWriter) {
+        self.0.write_str(writer);
+    }
+}
+
 #[derive(Debug, thiserror::Error, PartialEq, Clone)]
 pub enum GetError {
     #[error("Expected a `{id}` key but couldn't find one: {map:?}")]
@@ -136,6 +161,22 @@ pub enum GetError {
         actual: Value,
     },
 }
+
+/// ARRAY<ty, value>: #[<ty>] [<<value>;+><;?>]
+/// MAP<ty, key, value>:  #{<ty>} { <<<key> = <value>>;+> <;?> }
+///
+/// BOOL:     #true|#false
+/// INT:      #<i8|u8|i16|u16|i32|u32|i64|u64> <num>
+/// FLOAT:    #<f32|f64> <num>
+/// VEC:      #<ivec2|uvec2|vec2> <num> <num>
+/// STR:      "<string>"
+/// IDENT:    <ident>:<ident> OR :<ident>
+/// VEC:      ARRAY<?, value>
+/// BYTES:    ARRAY<u8, num>
+/// VECIDMAP: ARRAY<idmap, IDMAP>
+/// IDMAP:    MAP<id, IDENT, value>
+/// MAP:      MAP<map, STR, value>
+/// U8IDMAP:  MAP<u8id, num, IDENT>
 
 #[derive(Debug, PartialEq, Clone, Reflect)]
 pub enum Value {
@@ -165,61 +206,60 @@ pub enum Value {
     U8IdMap(HashMap<NonZeroU8, Identifier>),
 }
 
-#[derive(Debug, PartialEq, Clone, Reflect)]
-pub struct RunLengthEncoding<T>(pub Arc<[T]>);
-
-pub trait ByteReadWrite: Sized {
-    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError>;
-
-    fn write(&self, writer: &mut Vec<u8>);
-}
-
-impl ByteReadWrite for Value {
-    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
+impl super::byte_read_write::ByteReadWrite for Value {
+    async fn read_bytes<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
         let byte = parser.read().await?;
 
         match byte {
             // not sure what to do with 0x00 just yet.
 
             // INTS & BOOLS (0x01 - 0x0f)
-            0x01 => bool::read(parser).await.map(Value::Bool),
-            0x02 => i8::read(parser).await.map(Value::I8),
-            0x03 => u8::read(parser).await.map(Value::U8),
-            0x04 => i16::read(parser).await.map(Value::I16),
-            0x05 => u16::read(parser).await.map(Value::U16),
-            0x06 => i32::read(parser).await.map(Value::I32),
-            0x07 => u32::read(parser).await.map(Value::U32),
-            0x08 => i64::read(parser).await.map(Value::I64),
-            0x09 => u64::read(parser).await.map(Value::U64),
-            0x0a => IVec2::read(parser).await.map(Value::IVec2),
-            0x0b => UVec2::read(parser).await.map(Value::UVec2),
+            0x01 => bool::read_bytes(parser).await.map(Value::Bool),
+            0x02 => i8::read_bytes(parser).await.map(Value::I8),
+            0x03 => u8::read_bytes(parser).await.map(Value::U8),
+            0x04 => i16::read_bytes(parser).await.map(Value::I16),
+            0x05 => u16::read_bytes(parser).await.map(Value::U16),
+            0x06 => i32::read_bytes(parser).await.map(Value::I32),
+            0x07 => u32::read_bytes(parser).await.map(Value::U32),
+            0x08 => i64::read_bytes(parser).await.map(Value::I64),
+            0x09 => u64::read_bytes(parser).await.map(Value::U64),
+            0x0a => IVec2::read_bytes(parser).await.map(Value::IVec2),
+            0x0b => UVec2::read_bytes(parser).await.map(Value::UVec2),
 
             // FLOATS (0x10 - 0x1f)
-            0x10 => f32::read(parser).await.map(Value::F32),
-            0x11 => f64::read(parser).await.map(Value::F64),
-            0x12 => Vec2::read(parser).await.map(Value::Vec2),
+            0x10 => f32::read_bytes(parser).await.map(Value::F32),
+            0x11 => f64::read_bytes(parser).await.map(Value::F64),
+            0x12 => Vec2::read_bytes(parser).await.map(Value::Vec2),
 
             // STRINGS (0x20 - 0x3f)
-            0x20 => String::read(parser).await.map(|x| Value::String(x.into())),
-            0x21 => Identifier::read(parser).await.map(Value::Identifier),
+            0x20 => String::read_bytes(parser)
+                .await
+                .map(|x| Value::String(x.into())),
+            0x21 => Identifier::read_bytes(parser).await.map(Value::Identifier),
 
             // VECS (0x40 - 0x5f)
-            0x40 => Box::pin(Vec::read(parser))
+            0x40 => Box::pin(Vec::read_bytes(parser))
                 .await
                 .map(|x| Value::Vec(x.into())),
-            0x41 => Vec::read(parser).await.map(|x| Value::Bytes(x.into())),
-            0x42 => Box::pin(RunLengthEncoding::read(parser))
+            0x41 => Vec::read_bytes(parser)
+                .await
+                .map(|x| Value::Bytes(x.into())),
+            0x42 => Box::pin(RunLengthEncoding::read_bytes(parser))
                 .await
                 .map(Value::Rle),
-            0x43 => RunLengthEncoding::read(parser).await.map(Value::RleBytes),
-            0x44 => Box::pin(Vec::read(parser))
+            0x43 => RunLengthEncoding::read_bytes(parser)
+                .await
+                .map(Value::RleBytes),
+            0x44 => Box::pin(Vec::read_bytes(parser))
                 .await
                 .map(|x| Value::VecIdMap(x.into())),
 
             // MAPS (0x60 - 0x7f)
-            0x60 => Box::pin(IdMap::read(parser)).await.map(Value::IdMap),
-            0x61 => Box::pin(HashMap::read(parser)).await.map(Value::Map),
-            0x62 => Box::pin(HashMap::read(parser)).await.map(Value::U8IdMap),
+            0x60 => Box::pin(IdMap::read_bytes(parser)).await.map(Value::IdMap),
+            0x61 => Box::pin(HashMap::read_bytes(parser)).await.map(Value::Map),
+            0x62 => Box::pin(HashMap::read_bytes(parser))
+                .await
+                .map(Value::U8IdMap),
 
             // INVALID
             _ => Err(ReadValueError::UnexpectedByte {
@@ -229,428 +269,287 @@ impl ByteReadWrite for Value {
         }
     }
 
-    fn write(&self, writer: &mut Vec<u8>) {
+    fn write_bytes(&self, writer: &mut Vec<u8>) {
         match self {
             Value::Bool(val) => {
                 writer.push(0x01);
-                val.write(writer);
+                val.write_bytes(writer);
             }
             Value::I8(val) => {
                 writer.push(0x02);
-                val.write(writer);
+                val.write_bytes(writer);
             }
             Value::U8(val) => {
                 writer.push(0x03);
-                val.write(writer);
+                val.write_bytes(writer);
             }
             Value::I16(val) => {
                 writer.push(0x04);
-                val.write(writer);
+                val.write_bytes(writer);
             }
             Value::U16(val) => {
                 writer.push(0x05);
-                val.write(writer);
+                val.write_bytes(writer);
             }
             Value::I32(val) => {
                 writer.push(0x06);
-                val.write(writer);
+                val.write_bytes(writer);
             }
             Value::U32(val) => {
                 writer.push(0x07);
-                val.write(writer);
+                val.write_bytes(writer);
             }
             Value::I64(val) => {
                 writer.push(0x08);
-                val.write(writer);
+                val.write_bytes(writer);
             }
             Value::U64(val) => {
                 writer.push(0x09);
-                val.write(writer);
+                val.write_bytes(writer);
             }
             Value::IVec2(val) => {
                 writer.push(0x0a);
-                val.write(writer);
+                val.write_bytes(writer);
             }
             Value::UVec2(val) => {
                 writer.push(0x0b);
-                val.write(writer);
+                val.write_bytes(writer);
             }
 
             Value::F32(val) => {
                 writer.push(0x10);
-                val.write(writer);
+                val.write_bytes(writer);
             }
             Value::F64(val) => {
                 writer.push(0x11);
-                val.write(writer);
+                val.write_bytes(writer);
             }
             Value::Vec2(val) => {
                 writer.push(0x12);
-                val.write(writer);
+                val.write_bytes(writer);
             }
 
             Value::String(val) => {
                 writer.push(0x20);
-                val.deref().write(writer);
+                val.deref().write_bytes(writer);
             }
             Value::Identifier(val) => {
                 writer.push(0x21);
-                val.write(writer);
+                val.write_bytes(writer);
             }
 
             Value::Vec(val) => {
                 writer.push(0x40);
-                val.deref().write(writer);
+                val.deref().write_bytes(writer);
             }
             Value::Bytes(val) => {
                 writer.push(0x41);
-                val.deref().write(writer);
+                val.deref().write_bytes(writer);
             }
             Value::Rle(val) => {
                 writer.push(0x42);
-                val.write(writer);
+                val.write_bytes(writer);
             }
             Value::RleBytes(val) => {
                 writer.push(0x43);
-                val.write(writer);
+                val.write_bytes(writer);
             }
             Value::VecIdMap(val) => {
                 writer.push(0x44);
-                val.deref().write(writer);
+                val.deref().write_bytes(writer);
             }
 
             Value::IdMap(val) => {
                 writer.push(0x60);
-                val.write(writer);
+                val.write_bytes(writer);
             }
             Value::Map(val) => {
                 writer.push(0x61);
-                val.write(writer);
+                val.write_bytes(writer);
             }
             Value::U8IdMap(val) => {
                 writer.push(0x62);
-                val.write(writer);
+                val.write_bytes(writer);
             }
         }
     }
 }
 
-impl ByteReadWrite for bool {
-    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
-        parser.read().await.map(|x| x != 0)
-    }
+impl str_read_write::StrReadWrite for Value {
+    async fn read_str<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
+        parser.skip_whitespace().await;
+        match parser.peek().await? {
+            b'"' => String::read_str(parser)
+                .await
+                .map(|x| Self::String(x.into())),
+            b'#' => {
+                // skip over the #
+                parser.read().await?;
+                let ty: String = parser
+                    .parse_until_from_string(|u| u.is_ascii_whitespace())
+                    .await?;
+                parser.skip_whitespace().await;
+                match ty.to_lowercase().as_str() {
+                    // INTS
+                    "i8" => i8::read_str(parser).await.map(Self::I8),
+                    "u8" => u8::read_str(parser).await.map(Self::U8),
+                    "i16" => i16::read_str(parser).await.map(Self::I16),
+                    "u16" => u16::read_str(parser).await.map(Self::U16),
+                    "i32" => i32::read_str(parser).await.map(Self::I32),
+                    "u32" => u32::read_str(parser).await.map(Self::U32),
+                    "i64" => i64::read_str(parser).await.map(Self::I64),
+                    "u64" => u64::read_str(parser).await.map(Self::U64),
+                    "ivec2" => IVec2::read_str(parser).await.map(Self::IVec2),
+                    "uvec2" => UVec2::read_str(parser).await.map(Self::UVec2),
 
-    fn write(&self, writer: &mut Vec<u8>) {
-        writer.push(if *self { 1 } else { 0 });
-    }
-}
-impl ByteReadWrite for i8 {
-    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
-        parser.read().await.map(|x| x.cast_signed())
-    }
+                    // FLOATS
+                    "f32" => f32::read_str(parser).await.map(Self::F32),
+                    "f64" => f64::read_str(parser).await.map(Self::F64),
+                    "vec2" => Vec2::read_str(parser).await.map(Self::Vec2),
 
-    fn write(&self, writer: &mut Vec<u8>) {
-        writer.push(self.cast_unsigned());
-    }
-}
-impl ByteReadWrite for u8 {
-    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
-        parser.read().await
-    }
+                    // VECS
+                    "[?]" => Box::pin(Vec::read_str(parser))
+                        .await
+                        .map(|x| Self::Vec(x.into())),
+                    "[u8]" => Box::pin(Vec::read_str(parser))
+                        .await
+                        .map(|x| Self::Bytes(x.into())),
+                    "[{id}]" => Box::pin(Vec::read_str(parser))
+                        .await
+                        .map(|x| Self::VecIdMap(x.into())),
 
-    fn write(&self, writer: &mut Vec<u8>) {
-        writer.push(*self);
-    }
-}
-impl ByteReadWrite for i16 {
-    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
-        parser.read_many().await.cloned().map(i16::from_be_bytes)
-    }
+                    // MAPS
+                    "{id}" => Box::pin(IdMap::read_str(parser)).await.map(Self::IdMap),
+                    "{?}" => Box::pin(HashMap::read_str(parser)).await.map(Self::Map),
+                    "{u8,id}" => Box::pin(HashMap::read_str(parser)).await.map(Self::U8IdMap),
 
-    fn write(&self, writer: &mut Vec<u8>) {
-        writer.extend_from_slice(&self.to_be_bytes());
-    }
-}
-impl ByteReadWrite for u16 {
-    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
-        parser.read_many().await.cloned().map(u16::from_be_bytes)
-    }
+                    _ => Err(ReadValueError::UnknownType {
+                        index: parser.index,
+                        got: ty,
+                    }),
+                }
+            }
+            // "true"
+            b't' if let Ok(next) = parser.peek_many::<5>().await
+                && matches!(next, [b't', b'r', b'u', b'e', _])
+                && !(next[4].is_ascii_alphanumeric() || next[4] == b'_') =>
+            {
+                // consume the "true" but not the next character
+                parser.index += 4;
+                Ok(Self::Bool(true))
+            }
+            // "false"
+            b'f' if let Ok(next) = parser.peek_many::<6>().await
+                && matches!(next, [b'f', b'a', b'l', b's', b'e', _])
+                && !(next[5].is_ascii_alphanumeric() || next[5] == b'_') =>
+            {
+                // consume the "false" but not the next character
+                parser.index += 5;
+                Ok(Self::Bool(false))
+            }
 
-    fn write(&self, writer: &mut Vec<u8>) {
-        writer.extend_from_slice(&self.to_be_bytes());
-    }
-}
-impl ByteReadWrite for i32 {
-    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
-        parser.read_many().await.cloned().map(i32::from_be_bytes)
-    }
+            // Identifier
+            b if char::from_u32(b as u32).is_some_and(Identifier::is_valid_starting_char) => {
+                Identifier::read_str(parser).await.map(Value::Identifier)
+            }
 
-    fn write(&self, writer: &mut Vec<u8>) {
-        writer.extend_from_slice(&self.to_be_bytes());
-    }
-}
-impl ByteReadWrite for u32 {
-    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
-        parser.read_many().await.cloned().map(u32::from_be_bytes)
-    }
-
-    fn write(&self, writer: &mut Vec<u8>) {
-        writer.extend_from_slice(&self.to_be_bytes());
-    }
-}
-impl ByteReadWrite for i64 {
-    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
-        parser.read_many().await.cloned().map(i64::from_be_bytes)
-    }
-
-    fn write(&self, writer: &mut Vec<u8>) {
-        writer.extend_from_slice(&self.to_be_bytes());
-    }
-}
-impl ByteReadWrite for u64 {
-    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
-        parser.read_many().await.cloned().map(u64::from_be_bytes)
-    }
-
-    fn write(&self, writer: &mut Vec<u8>) {
-        writer.extend_from_slice(&self.to_be_bytes());
-    }
-}
-impl<T> ByteReadWrite for NonZero<T>
-where
-    T: ByteReadWrite + std::num::ZeroablePrimitive,
-{
-    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
-        let t: T = T::read(parser).await?;
-        NonZero::new(t).ok_or(ReadValueError::NonZeroZero {
-            index: parser.index,
-        })
-    }
-
-    fn write(&self, writer: &mut Vec<u8>) {
-        self.get().write(writer)
-    }
-}
-impl ByteReadWrite for IVec2 {
-    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
-        let x = i32::read(parser).await?;
-        let y = i32::read(parser).await?;
-        Ok(IVec2::new(x, y))
-    }
-
-    fn write(&self, writer: &mut Vec<u8>) {
-        self.x.write(writer);
-        self.y.write(writer);
-    }
-}
-impl ByteReadWrite for UVec2 {
-    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
-        let x = u32::read(parser).await?;
-        let y = u32::read(parser).await?;
-        Ok(UVec2::new(x, y))
-    }
-
-    fn write(&self, writer: &mut Vec<u8>) {
-        self.x.write(writer);
-        self.y.write(writer);
-    }
-}
-
-impl ByteReadWrite for f32 {
-    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
-        parser.read_many().await.cloned().map(f32::from_be_bytes)
-    }
-
-    fn write(&self, writer: &mut Vec<u8>) {
-        writer.extend_from_slice(&self.to_be_bytes());
-    }
-}
-impl ByteReadWrite for f64 {
-    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
-        parser.read_many().await.cloned().map(f64::from_be_bytes)
-    }
-
-    fn write(&self, writer: &mut Vec<u8>) {
-        writer.extend_from_slice(&self.to_be_bytes());
-    }
-}
-impl ByteReadWrite for Vec2 {
-    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
-        let x = f32::read(parser).await?;
-        let y = f32::read(parser).await?;
-        Ok(Vec2::new(x, y))
-    }
-
-    fn write(&self, writer: &mut Vec<u8>) {
-        self.x.write(writer);
-        self.y.write(writer);
-    }
-}
-
-impl ByteReadWrite for &str {
-    async fn read<'a>(_parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
-        panic!("cant read a str: try read a String instead");
-    }
-
-    fn write(&self, writer: &mut Vec<u8>) {
-        writer.extend_from_slice(self.as_bytes());
-        writer.push(0);
-    }
-}
-impl ByteReadWrite for String {
-    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
-        parser
-            .parse_until_from_string(|b| b == 0)
-            .await
-            .map_err(|x| x.into())
-    }
-
-    fn write(&self, writer: &mut Vec<u8>) {
-        self.as_str().write(writer);
-    }
-}
-impl ByteReadWrite for Identifier {
-    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
-        parser
-            .parse_until_from_string(|b| b == 0)
-            .await
-            .map_err(|x| x.into())
-    }
-
-    fn write(&self, writer: &mut Vec<u8>) {
-        self.to_string().write(writer);
-    }
-}
-
-impl<T: ByteReadWrite> ByteReadWrite for &[T] {
-    async fn read<'a>(_parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
-        panic!("cant read a &[T]: try read a Vec<T> instead");
-    }
-
-    fn write(&self, writer: &mut Vec<u8>) {
-        (self.len() as u32).write(writer);
-        for item in self.iter() {
-            item.write(writer);
-        }
-    }
-}
-
-impl<T: ByteReadWrite> ByteReadWrite for Vec<T> {
-    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
-        let len = u32::read(parser).await?;
-        // if a vec requires over 4 megabytes i think something is wrong
-        if len as usize * size_of::<T>() > 4_000_000 {
-            return Err(ReadValueError::OverAllocationBudget {
+            // Unknown
+            byte => Err(ReadValueError::UnexpectedByte {
                 index: parser.index,
-                value: len as usize,
-            });
+                byte,
+            }),
         }
-
-        let mut vec = Vec::with_capacity(len as usize);
-        for _ in 0..len {
-            let value = T::read(parser).await?;
-            vec.push(value);
-        }
-
-        Ok(vec)
     }
 
-    fn write(&self, writer: &mut Vec<u8>) {
-        self.as_slice().write(writer);
-    }
-}
-
-impl<T: ByteReadWrite + Clone + PartialEq> ByteReadWrite for RunLengthEncoding<T> {
-    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
-        let len = u32::read(parser).await?;
-        // if a vec requires over 4 megabytes i think something is wrong
-        if len as usize * size_of::<T>() > 4_000_000 {
-            return Err(ReadValueError::OverAllocationBudget {
-                index: parser.index,
-                value: len as usize,
-            });
-        }
-
-        // encoded as length and then the item
-        // if the length is 0 then exit
-        let mut vec = Vec::with_capacity(len as usize);
-        let mut count;
-        while {
-            count = parser.read().await?;
-            count != 0
-        } {
-            let value = T::read(parser).await?;
-            for _ in 0..count {
-                vec.push(value.clone());
+    fn write_str(&self, writer: &mut str_read_write::IndentWriter) {
+        match self {
+            Value::Bool(b) => b.write_str(writer),
+            Value::I8(v) => {
+                writer.append("#i8 ");
+                v.write_str(writer);
+            }
+            Value::U8(v) => {
+                writer.append("#u8 ");
+                v.write_str(writer);
+            }
+            Value::I16(v) => {
+                writer.append("#i16 ");
+                v.write_str(writer);
+            }
+            Value::U16(v) => {
+                writer.append("#u16 ");
+                v.write_str(writer);
+            }
+            Value::I32(v) => {
+                writer.append("#i32 ");
+                v.write_str(writer);
+            }
+            Value::U32(v) => {
+                writer.append("#u32 ");
+                v.write_str(writer);
+            }
+            Value::I64(v) => {
+                writer.append("#i64 ");
+                v.write_str(writer);
+            }
+            Value::U64(v) => {
+                writer.append("#u64 ");
+                v.write_str(writer);
+            }
+            Value::IVec2(v) => {
+                writer.append("#ivec2 ");
+                v.write_str(writer);
+            }
+            Value::UVec2(v) => {
+                writer.append("#uvec2 ");
+                v.write_str(writer);
+            }
+            Value::F32(v) => {
+                writer.append("#f32 ");
+                v.write_str(writer);
+            }
+            Value::F64(v) => {
+                writer.append("#f64 ");
+                v.write_str(writer);
+            }
+            Value::Vec2(v) => {
+                writer.append("#vec2 ");
+                v.write_str(writer);
+            }
+            Value::String(v) => v.deref().write_str(writer),
+            Value::Identifier(v) => v.write_str(writer),
+            Value::Vec(v) => {
+                writer.append("#[?] ");
+                v.deref().write_str(writer);
+            }
+            Value::Bytes(v) => {
+                writer.append("#[u8] ");
+                v.deref().write_str(writer);
+            }
+            Value::Rle(v) => {
+                writer.append("#[?] ");
+                v.write_str(writer);
+            }
+            Value::RleBytes(v) => {
+                writer.append("#[u8] ");
+                v.write_str(writer);
+            }
+            Value::VecIdMap(v) => {
+                writer.append("#[{id}] ");
+                v.deref().write_str(writer);
+            }
+            Value::IdMap(v) => {
+                writer.append("#{id} ");
+                v.write_str(writer);
+            }
+            Value::Map(v) => {
+                writer.append("#{?} ");
+                v.write_str(writer);
+            }
+            Value::U8IdMap(v) => {
+                writer.append("#{u8,id} ");
+                v.write_str(writer);
             }
         }
-
-        Ok(RunLengthEncoding(vec.into()))
-    }
-
-    fn write(&self, writer: &mut Vec<u8>) {
-        // encode as length and then the item
-        // if the length is 0 then exit
-        (self.0.len() as u32).write(writer);
-
-        let mut index = 0;
-        while index < self.0.len() {
-            let current = &self.0[index];
-            let start = index;
-            while {
-                index += 1;
-                index < self.0.len() && current == &self.0[index]
-            } {}
-
-            let mut len = index - start;
-            while len > 0xff {
-                u8::write(&0xff, writer);
-                current.write(writer);
-                len -= 0xff;
-            }
-            u8::write(&(len as u8), writer);
-            current.write(writer);
-        }
-
-        u8::write(&0, writer);
-    }
-}
-
-impl<K: ByteReadWrite + Eq + std::hash::Hash, V: ByteReadWrite> ByteReadWrite for HashMap<K, V> {
-    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
-        let len = u32::read(parser).await?;
-        // if a hashmap requires over half a megabyte i think something is wrong
-        if len as usize * size_of::<V>() > 500_000 {
-            return Err(ReadValueError::OverAllocationBudget {
-                index: parser.index,
-                value: len as usize,
-            });
-        }
-
-        let mut map = HashMap::with_capacity(len as usize);
-        for _ in 0..len {
-            let key = K::read(parser).await?;
-            let value = V::read(parser).await?;
-            map.insert(key, value);
-        }
-
-        Ok(map)
-    }
-
-    fn write(&self, writer: &mut Vec<u8>) {
-        (self.len() as u32).write(writer);
-        for (key, value) in self.iter() {
-            key.write(writer);
-            value.write(writer);
-        }
-    }
-}
-impl ByteReadWrite for IdMap {
-    async fn read<'a>(parser: &mut Parser<'a>) -> Result<Self, ReadValueError> {
-        HashMap::read(parser).await.map(Self)
-    }
-
-    fn write(&self, writer: &mut Vec<u8>) {
-        self.0.write(writer);
     }
 }

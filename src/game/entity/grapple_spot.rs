@@ -4,7 +4,9 @@ use crate::prelude::*;
 #[derive(Component, Reflect, Debug)]
 #[require(Name::new("Grapple Spot"))]
 pub struct GrappleSpot {
-    pub sounds: Option<Handle<AudioList>>,
+    pub sfx_hook: Option<Handle<AudioList>>,
+    pub sfx_throw: Option<Handle<AudioList>>,
+    pub sfx_swing: Option<Handle<AudioList>>,
 }
 
 game_entity!(
@@ -18,7 +20,9 @@ game_entity!(
     bundle: |In(args): In<SpawnArgs>, audio: AudioRes, asset_server: Res<AssetServer>| {
         (
             GrappleSpot {
-                sounds: audio.load_vanilla("grapple.spot.attach")
+                sfx_hook: audio.load_vanilla("grapple.spot.attach"),
+                sfx_throw: audio.load_vanilla("grapple.spot.throw"),
+                sfx_swing: audio.load_vanilla("grapple.spot.swing")
             },
             Sprite {
                 image: asset_server.load("grapple_spot.png"),

@@ -71,6 +71,13 @@ impl Identifier {
     pub fn path(&self) -> &str {
         &self.path
     }
+
+    pub fn is_valid_starting_char(char: char) -> bool {
+        matches!(char, 'a'..='z' | 'A'..='Z' | '_' | ':')
+    }
+    pub fn is_valid_char(char: char) -> bool {
+        matches!(char, 'a'..='z' | 'A'..='Z' | '0'..='9' | '_' | '.' | '-' | ':')
+    }
 }
 impl Display for Identifier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

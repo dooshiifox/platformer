@@ -3,9 +3,15 @@ use bevy::asset::AsyncReadExt;
 use crate::prelude::*;
 use std::fmt::Debug;
 
+pub mod byte_read_write;
+pub mod rle;
+pub mod str_read_write;
 pub mod value;
 
-pub use value::{ByteReadWrite, GetError, IdMap, RunLengthEncoding, Value};
+pub use byte_read_write::ByteReadWrite;
+pub use rle::RunLengthEncoding;
+pub use str_read_write::StrReadWrite;
+pub use value::{GetError, IdMap, Value};
 
 fn bytes_to_string(bytes: &[u8]) -> String {
     bytes.iter().map(|x| format!("{x:02X}")).join(" ")
@@ -92,18 +98,48 @@ impl<'a> Parser<'a> {
         }
     }
 
-    pub async fn read(&mut self) -> Result<u8, ReadValueError> {
-        let byte = self
-            .read_at(self.index)
+    pub fn previous(&self) -> Option<u8> {
+        self.buffer().get(self.index - 1).cloned()
+    }
+    pub async fn peek(&mut self) -> Result<u8, ReadValueError> {
+        self.read_at(self.index)
             .await
             .ok_or(ReadValueError::NoByte {
                 expected_index: self.index,
-            })?;
+            })
+    }
+    pub async fn peek_many<const N: usize>(&mut self) -> Result<&[u8; N], ReadValueError> {
+        // preloads up to the last byte we need.
+        let start = self.index;
+        let end = self.index + N - 1;
+        if self.read_at(end).await.is_none() {
+            return Err(ReadValueError::NoByte {
+                expected_index: end,
+            });
+        }
+        let bytes = self.buffer()[start..=end].as_array::<N>().unwrap();
+        Ok(bytes)
+    }
+
+    pub async fn read(&mut self) -> Result<u8, ReadValueError> {
+        let value = self.peek().await?;
         self.index += 1;
-        Ok(byte)
+        Ok(value)
+    }
+
+    pub async fn peek_read(&mut self, consume_if: u8) -> Result<bool, ReadValueError> {
+        let value = self.peek().await?;
+        if value == consume_if {
+            self.index += 1;
+            Ok(true)
+        } else {
+            Ok(false)
+        }
     }
 
     pub async fn read_many<const N: usize>(&mut self) -> Result<&[u8; N], ReadValueError> {
+        // TODO: merge this with peek_many. borrow checker wins again
+
         // preloads up to the last byte we need.
         let start = self.index;
         let end = self.index + N - 1;
@@ -142,7 +178,27 @@ impl<'a> Parser<'a> {
     }
 
     pub async fn get<T: ByteReadWrite>(&mut self) -> Result<T, ReadValueError> {
-        T::read(self).await
+        T::read_bytes(self).await
+    }
+    pub async fn get_text<T: StrReadWrite>(&mut self) -> Result<T, ReadValueError> {
+        self.skip_whitespace().await;
+        T::read_str(self).await
+    }
+
+    /// Skips all ascii whitespace, returning whether any whitespace was skipped.
+    pub async fn skip_whitespace(&mut self) -> bool {
+        let start_index = self.index;
+        let mut index = self.index;
+        while let Some(byte) = self.read_at(index).await
+            && byte.is_ascii_whitespace()
+        {
+            index += 1;
+        }
+
+        self.index = index;
+
+        // if the start index is the same as the end index, no whitespace was skipped
+        start_index != self.index
     }
 
     /// Reads until the predicate is fulfilled, returning a new parser instance
@@ -251,6 +307,9 @@ pub enum ReadValueError {
     #[error("Expected a byte at index {expected_index} but couldn't read one")]
     NoByte { expected_index: usize },
 
+    #[error("Unknown type at {index}: `{got}`")]
+    UnknownType { index: usize, got: String },
+
     #[error("Unexpected byte at index {index}: `{byte:x}`")]
     UnexpectedByte { index: usize, byte: u8 },
 
@@ -267,6 +326,32 @@ pub enum ReadValueError {
 
     #[error("Zero parsed in a non-zero value at {index}")]
     NonZeroZero { index: usize },
+
+    #[error("Invalid boolean value at {index}")]
+    InvalidBool { index: usize },
+
+    #[error("Invalid digit at {index}: {error}")]
+    InvalidDigit { index: usize, error: ReadDigitError },
+
+    #[error("Expected whitespace as a separator at {index}")]
+    ExpectedWhitespace { index: usize },
+
+    #[error("String expected to start at {index} does not start with `\"`")]
+    UnstartedString { index: usize },
+    #[error("String starting at {index} does not end")]
+    UnterminatedString { index: usize },
+
+    #[error("Array expected to start at {index} does not start with `[`")]
+    UnstartedArray { index: usize },
+    #[error("Expected the array separator `;`: {0}")]
+    InvalidArraySeparator(ExpectBytesError),
+
+    #[error("Map expected to start at {index} does not start with `{{`")]
+    UnstartedMap { index: usize },
+    #[error("Expected the map key-value separator `=`: {0}")]
+    InvalidMapKeySeparator(ExpectBytesError),
+    #[error("Expected the map separator `;`: {0}")]
+    InvalidMapSeparator(ExpectBytesError),
 }
 
 #[derive(thiserror::Error, PartialEq, Debug, Reflect, Clone)]
@@ -330,4 +415,50 @@ pub enum ParseEmptyLineError {
         end: usize,
         bytes: String,
     },
+}
+
+#[derive(thiserror::Error, PartialEq, Debug, Clone)]
+pub enum ReadDigitError {
+    #[error(
+        "Couldn't parse into a string between bytes {start}..={end}: {error}\nBytes: `{bytes}`"
+    )]
+    Utf8Error {
+        start: usize,
+        end: usize,
+        error: std::str::Utf8Error,
+        bytes: String,
+    },
+
+    #[error(
+        "Couldn't parse into an integer between bytes {start}..={end}: {error}\nDigits: `{digits}`"
+    )]
+    IntError {
+        start: usize,
+        end: usize,
+        error: std::num::ParseIntError,
+        digits: String,
+    },
+
+    #[error(
+        "Couldn't parse into a float between bytes {start}..={end}: {error}\nDigits: `{digits}`"
+    )]
+    FloatError {
+        start: usize,
+        end: usize,
+        error: std::num::ParseFloatError,
+        digits: String,
+    },
+
+    #[error(
+        "The provided integer was outside the range to fit in a {ty}. Expected {min}..={max}, got {got}"
+    )]
+    OutsideRange {
+        ty: &'static str,
+        min: String,
+        max: String,
+        got: String,
+    },
+
+    #[error("Expected an integer of type `{ty}` but got a float `{got}`")]
+    UnexpectedFloat { ty: &'static str, got: String },
 }
