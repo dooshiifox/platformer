@@ -18,14 +18,15 @@ impl Plugin for PlayerPlugin {
                 Player::spawn.after(super::level::spawn_level),
             )
             .add_systems(
-                Update,
+                PreUpdate,
                 (
                     Player::respawn_player_on_keypress
                         .run_if(input_just_pressed(KeyCode::KeyR))
                         .run_in_level_physics(),
                     PlayerInput::update_input,
                 )
-                    .run_in_level_physics(),
+                    .run_in_level_physics()
+                    .after(bevy::input::InputSystems),
             )
             .add_systems(
                 FixedUpdate,

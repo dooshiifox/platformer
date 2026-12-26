@@ -7,10 +7,7 @@ use bevy::{
 };
 
 use crate::{
-    game::level::{
-        Level, LevelMetadata,
-        room::{Room, RoomEntity},
-    },
+    game::level::{Level, LevelMetadata, room::Room},
     prelude::*,
 };
 
@@ -48,12 +45,9 @@ pub fn spawn_menu(mut commands: Commands, fonts: Res<TextFonts>) {
             .metadata
             .extra
             .insert(Identifier::const_new("mod", "id"), Value::F32(0.78));
-        let mut room = Room {
+        let room = Room {
             name: Arc::from("test room"),
-            tiles: HashMap::from_iter([
-                (NonZeroU8::new(1).unwrap(), ":debug".parse().unwrap()),
-                (NonZeroU8::new(2).unwrap(), ":rock".parse().unwrap()),
-            ]),
+            tiles: HashMap::from_iter([(NonZeroU8::new(1).unwrap(), ":debug".parse().unwrap())]),
             #[rustfmt::skip]
             blocks: Arc::from([
                 // BOTTOM OF THE LEVEL
@@ -64,7 +58,7 @@ pub fn spawn_menu(mut commands: Commands, fonts: Res<TextFonts>) {
                 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
                 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                0, 1, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -84,22 +78,6 @@ pub fn spawn_menu(mut commands: Commands, fonts: Res<TextFonts>) {
             entities: default(),
             extra: default(),
         };
-        room.entities.insert(
-            1,
-            RoomEntity {
-                id: Identifier::const_vanilla("spikes"),
-                pos: vec2(0., 40.),
-                attrs: default(),
-            },
-        );
-        room.entities.insert(
-            2,
-            RoomEntity {
-                id: Identifier::const_vanilla("spikes"),
-                pos: vec2(16., 40.),
-                attrs: default(),
-            },
-        );
         level.rooms.insert(1, room);
 
         std::fs::File::create("assets/test.level")
