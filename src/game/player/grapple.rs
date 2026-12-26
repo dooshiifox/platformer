@@ -283,33 +283,65 @@ impl Grappling {
             let angular_velocity = target_velocity + gravity_force + input_force;
             **velocity = Vec2::new(angular_velocity, 0.).rotate_angle(angle_to_vertical);
 
+            let distance = player_pos.distance(grapple_pos);
+            let gb = distance.remap(
+                MAX_GRAPPLE_HOLD_DISTANCE * 0.6,
+                MAX_GRAPPLE_HOLD_DISTANCE,
+                1.,
+                0.,
+            );
             gizmos.line_2d(
                 player_pos.as_raw(),
                 grapple_pos.as_raw(),
-                Color::srgba(1., 1., 1., 1.),
+                Color::srgba(1., gb, gb, 1.),
+            );
+            gizmos.text_2d(
+                player_pos.as_raw() + Vec2::Y,
+                &format!("{gb:.2}"),
+                3.,
+                Vec2::ZERO,
+                Color::WHITE,
             );
         }
     }
 
     pub fn grapple_sound(
-        players: Query<(&LinearVelocity, &Grappling)>,
+        players: Query<(&LinearVelocity, &Grappling, &GlobalPosition)>,
+        grapple_spots: Query<(Entity, &GlobalPosition, &Collider), With<GrappleSpot>>,
         mut grappling_sounds: Query<(
             Entity,
             &mut SpatialAudioSink,
             &crate::audio::PreferredVolume,
         )>,
     ) {
-        for (velocity, grappling) in players {
+        for (velocity, grappling, player_pos) in players {
             let Some(entity) = grappling.sound_entity else {
                 continue;
             };
             let Ok((_, mut settings, preferred_vol)) = grappling_sounds.get_mut(entity) else {
                 continue;
             };
+            let Ok((_, grapple_pos, grapple_collider)) = grapple_spots.get(grappling.entity) else {
+                continue;
+            };
 
             let unclamped_volume = velocity.length() / (TILE_SIZE_F * 20.);
             let target_volume = unclamped_volume.clamp(0., 1.) * (**preferred_vol);
             settings.set_volume(bevy::audio::Volume::Linear(target_volume));
+
+            let grapple_pos = Self::grapple_center(*grapple_pos, grapple_collider);
+            let distance = player_pos.distance(grapple_pos);
+            const MIN_SPEED: f32 = 1.0;
+            const MAX_SPEED: f32 = 2.0;
+            let speed = distance
+                .remap(
+                    MAX_GRAPPLE_HOLD_DISTANCE * 0.6,
+                    MAX_GRAPPLE_HOLD_DISTANCE,
+                    MIN_SPEED,
+                    MAX_SPEED,
+                )
+                .clamp(MIN_SPEED, MAX_SPEED);
+            settings.set_speed(speed);
         }
     }
 }
